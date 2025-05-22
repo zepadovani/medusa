@@ -3,7 +3,7 @@ project(PdIntegration)
 
 # Set the path to pd.cmake relative to this CMakeLists.txt file
 # Adjust this path if pd.cmake is located elsewhere in your project structure
-set(PDCMAKE_DIR ./pd.cmake CACHE PATH "Path to pd.cmake")
+set(PDCMAKE_DIR ../thirdparty/pd.cmake CACHE PATH "Path to pd.cmake")
 include(${PDCMAKE_DIR}/pd.cmake)
 
 # Add the PD object source file using pd_add_external

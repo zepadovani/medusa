@@ -9,20 +9,21 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 # Users might need to set this as a CMake variable or environment variable
 # e.g., cmake -DMAX_SDK_PATH=/path/to/max-sdk ..
 if(NOT MAX_SDK_PATH)
-    if(DEFINED ENV{MAX_SDK_PATH})
+    # Prioritize the new submodule location
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../thirdparty/max-sdk")
+        set(MAX_SDK_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../thirdparty/max-sdk")
+    elseif(DEFINED ENV{MAX_SDK_PATH})
         set(MAX_SDK_PATH $ENV{MAX_SDK_PATH})
     else()
         # Attempt to guess common locations or fallback
         if(EXISTS "${CMAKE_SOURCE_DIR}/../../MaxSDK") # Common relative path in some setups
             set(MAX_SDK_PATH "${CMAKE_SOURCE_DIR}/../../MaxSDK")
-        elseif(EXISTS "${CMAKE_SOURCE_DIR}/../../../max-sdk") # Path from our reference_stuff
-             set(MAX_SDK_PATH "${CMAKE_SOURCE_DIR}/../../../reference_stuff/guides_examples/Max/max-sdk")
         elseif(EXISTS "/Applications/Max.app/Contents/Resources/C74/max-sdk") # macOS default
             set(MAX_SDK_PATH "/Applications/Max.app/Contents/Resources/C74/max-sdk")
         elseif(EXISTS "/usr/local/max-sdk") # Possible Linux location
             set(MAX_SDK_PATH "/usr/local/max-sdk")
         else()
-            message(FATAL_ERROR "MAX_SDK_PATH is not defined. Please set it via CMake variable (-DMAX_SDK_PATH=...), environment variable, or update CMakeLists.txt to point to your Max SDK location.")
+            message(FATAL_ERROR "MAX_SDK_PATH is not defined. Please set it via CMake variable (-DMAX_SDK_PATH=...), environment variable, or ensure it's in 'thirdparty/max-sdk'.")
         endif()
     endif()
 endif()
