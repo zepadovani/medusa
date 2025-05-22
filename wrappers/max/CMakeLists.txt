@@ -40,19 +40,9 @@ include_directories(
 # This might be needed if the SDK has precompiled libraries you depend on, but often not for simple externals.
 # link_directories("${MAX_SDK_PATH}/source/c74support/max-libs") # Example
 
-# Add SharedCore library
-# Assuming SharedCore is built by a parent CMakeLists.txt and provides a target SharedCore
-# If SharedCore is in a subdirectory and built with add_subdirectory, CMake handles this.
-# If it's a prebuilt library, you'd use find_library or specify the path directly.
-# For this project structure, we go up one level to the main CMakeLists.txt context
-add_library(SharedCore STATIC IMPORTED)
-set_property(TARGET SharedCore PROPERTY IMPORTED_LOCATION ${CMAKE_BINARY_DIR}/../shared_core/libSharedCore.a)
-# If SharedCore has public include directories, they should be associated with the target
-# target_include_directories(SharedCore INTERFACE ../shared_core/include) # This would be in SharedCore's CMake
-
-# Include directory for SharedCore (relative to this CMakeLists.txt)
-include_directories(${CMAKE_SOURCE_DIR}/../../shared_core/include)
-
+# SharedCore is added via add_subdirectory in the root CMakeLists.txt
+# The add_library(SharedCore STATIC IMPORTED) and set_property lines are removed
+# as SharedCore should be a known target.
 
 # Define the source files for the Max external
 set(MAX_EXTERNAL_SOURCES
@@ -64,6 +54,17 @@ add_library(rmsoverlap_max SHARED ${MAX_EXTERNAL_SOURCES})
 
 # Target name for the external (Max convention: objectname~)
 set_target_properties(rmsoverlap_max PROPERTIES OUTPUT_NAME "rmsoverlap~")
+
+# Set the output directory for the compiled external
+set_target_properties(rmsoverlap_max PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/../../dist/max_medusa"
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/../../dist/max_medusa"
+)
+
+# Add include directory for SharedCore
+target_include_directories(rmsoverlap_max PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../shared_core/include # Adjusted path
+)
 
 # Add link libraries
 target_link_libraries(rmsoverlap_max PRIVATE SharedCore)
@@ -83,36 +84,38 @@ if(APPLE)
     # Set install path for macOS (e.g., to a user's Max externals folder or a package folder)
     # Example: install to a folder inside build directory for packaging
     install(TARGETS rmsoverlap_max
-        BUNDLE DESTINATION "rmsoverlap~/Contents/MacOS"
-        LIBRARY DESTINATION "rmsoverlap~/Contents/MacOS"
+        BUNDLE DESTINATION "dist/max_medusa"  # Changed destination
+        LIBRARY DESTINATION "dist/max_medusa" # Changed destination
     )
 
 elseif(WIN32)
     set_target_properties(rmsoverlap_max PROPERTIES SUFFIX ".mxe64") # For 64-bit Windows
     # set_target_properties(rmsoverlap_max PROPERTIES SUFFIX ".mxe") # For 32-bit Windows (older Max)
-    install(TARGETS rmsoverlap_max LIBRARY DESTINATION "rmsoverlap~")
+    install(TARGETS rmsoverlap_max LIBRARY DESTINATION "dist/max_medusa") # Changed destination
 else() # Linux and other Unix-like
     set_target_properties(rmsoverlap_max PROPERTIES SUFFIX ".mxo") # Linux also uses .mxo now
-    install(TARGETS rmsoverlap_max LIBRARY DESTINATION "rmsoverlap~")
+    install(TARGETS rmsoverlap_max LIBRARY DESTINATION "dist/max_medusa") # Changed destination
 endif()
 
 # --- Optional: Help file installation ---
 # Create a directory for the help file if you have one
-set(MAX_HELP_DIR ${CMAKE_CURRENT_BINARY_DIR}/help)
-file(MAKE_DIRECTORY ${MAX_HELP_DIR})
+# Help files will be copied to the build output directory, and then installed to dist/max_medusa/help
+set(MAX_HELP_BUILD_DIR "${PROJECT_BINARY_DIR}/../../dist/max_medusa/help") # Output to help subdir in dist/max_medusa
+file(MAKE_DIRECTORY ${MAX_HELP_BUILD_DIR})
 
 # Configure and copy help file (if you have a template or a ready one)
 # Example: configure_file(
 #   "${CMAKE_CURRENT_SOURCE_DIR}/help/rmsoverlap~.maxhelp.in"
-#   "${MAX_HELP_DIR}/rmsoverlap~.maxhelp"
+#   "${MAX_HELP_BUILD_DIR}/rmsoverlap~.maxhelp"
 # )
 # Or just copy if it doesn't need configuration:
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/help/rmsoverlap~.maxhelp")
-    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/help/rmsoverlap~.maxhelp" DESTINATION ${MAX_HELP_DIR})
-    install(FILES "${MAX_HELP_DIR}/rmsoverlap~.maxhelp" DESTINATION "rmsoverlap~/help")
+    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/help/rmsoverlap~.maxhelp" DESTINATION ${MAX_HELP_BUILD_DIR})
+    # The install command below will handle placing it correctly for packaging/installation
+    install(FILES "${MAX_HELP_BUILD_DIR}/rmsoverlap~.maxhelp" DESTINATION "dist/max_medusa/help") # Changed destination
 endif()
 
-# --- Optional: Packaging --- 
+# --- Optional: Packaging ---
 # You might want to create a top-level "package" folder that contains the external,
 # help files, examples, etc., ready for distribution.
 # This can be done with install commands directing files to a common prefix.
