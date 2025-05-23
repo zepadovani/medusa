@@ -9,6 +9,4 @@ add_library(SharedCore STATIC
 
 target_include_directories(SharedCore PUBLIC
     include
-    include/audio_utils.h
-    include/windowing.h
 )
