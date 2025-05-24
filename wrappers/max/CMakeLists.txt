@@ -69,6 +69,9 @@ set(MAX_SDK_BASE_SCRIPT_PATH "${MAX_SDK_PATH}/source/max-sdk-base/script")
 # This script is expected to call project() (e.g., project(max)) and set up common configurations.
 include(${MAX_SDK_BASE_SCRIPT_PATH}/max-pretarget.cmake)
 
+
+set(OUT_DIST_DIR "${PROJECT_BINARY_DIR}/../..")
+
 # Determine Max external bundle extension once
 if(WIN32)
     set(MAX_EXTERN_BUNDLE_EXTENSION "mxe64")
@@ -177,6 +180,10 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
         PREFIX ""  # Max externals typically have no prefix (like 'lib')
         OUTPUT_NAME "${RAW_BASENAME}" # Desired output name, e.g., "rmsoverlap~"
         SUFFIX ".${MAX_EXTERN_BUNDLE_EXTENSION}"
+        # Set the output directory for the compiled externals within the build tree
+        RUNTIME_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
+        LIBRARY_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
+        BUNDLE_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
     )
 
     if(APPLE)
@@ -199,17 +206,24 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
 
     # Install rules for the current external
     install(TARGETS ${CURRENT_MAX_TARGET}
-        BUNDLE DESTINATION "dist/max_medusa"
-        LIBRARY DESTINATION "dist/max_medusa"
-        RUNTIME DESTINATION "dist/max_medusa"
-        ARCHIVE DESTINATION "dist/max_medusa"
+        BUNDLE DESTINATION "dist/max_medusa" # For cmake --install
+        LIBRARY DESTINATION "dist/max_medusa" # For cmake --install
+        RUNTIME DESTINATION "dist/max_medusa" # For cmake --install
+        ARCHIVE DESTINATION "dist/max_medusa" # For cmake --install
     )
 
-    # Help file installation for the current external
+    # Help file handling
     set(MAX_HELP_FILE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/help/${RAW_BASENAME}.maxhelp")
     if(EXISTS "${MAX_HELP_FILE_PATH}")
+        # 1. Copy to build directory for immediate availability after build
+        set(LOCAL_HELP_DEST_DIR "${OUT_DIST_DIR}/max/help")
+        file(MAKE_DIRECTORY ${LOCAL_HELP_DEST_DIR}) # Ensure the directory exists
+        file(COPY "${MAX_HELP_FILE_PATH}" DESTINATION ${LOCAL_HELP_DEST_DIR})
+        message(STATUS "Copied help file for ${RAW_BASENAME} to ${LOCAL_HELP_DEST_DIR}")
+
+        # 2. Install rule for packaging/distribution (remains as is)
         install(FILES "${MAX_HELP_FILE_PATH}" DESTINATION "dist/max_medusa/help")
-        message(STATUS "Found and configured help file for ${RAW_BASENAME}: ${MAX_HELP_FILE_PATH}")
+        message(STATUS "Configured install rule for help file ${RAW_BASENAME}: ${MAX_HELP_FILE_PATH}")
     else()
         message(STATUS "No help file found for ${RAW_BASENAME} at ${MAX_HELP_FILE_PATH}")
     endif()
