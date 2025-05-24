@@ -1,6 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
 
-
 # Try to find MAX_SDK_PATH from environment variable
 if(NOT MAX_SDK_PATH)
     if(DEFINED ENV{MAX_SDK_PATH})
@@ -66,36 +65,22 @@ message(STATUS "Effective Max SDK Path: ${MAX_SDK_PATH}")
 # Define MAX_SDK_BASE_SCRIPT_PATH
 set(MAX_SDK_BASE_SCRIPT_PATH "${MAX_SDK_PATH}/source/max-sdk-base/script")
 
-# Set the desired external name BEFORE including max-pretarget.cmake
-#set(MAX_EXTERNAL_NAME rmsoverlap~)
-
-# Include Max SDK pre-target script
-# This script is expected to call project() and set up PROJECT_NAME
-# It also sets a cached variable ${PROJECT_NAME}_EXTERN_OUTPUT_NAME
+# Include Max SDK pre-target script ONCE for common setup.
+# This script is expected to call project() (e.g., project(max)) and set up common configurations.
 include(${MAX_SDK_BASE_SCRIPT_PATH}/max-pretarget.cmake)
 
-# PROJECT_NAME is now set (likely to "max" based on the directory name "max")
-# Override the SDK's default output name for this project.
-# The variable name is constructed using the PROJECT_NAME defined by max-pretarget.cmake.
-if(PROJECT_NAME)
-    set(${PROJECT_NAME}_EXTERN_OUTPUT_NAME "rmsoverlap~" CACHE STRING "The name to give to the external output file/directory" FORCE)
+# Determine Max external bundle extension once
+if(WIN32)
+    set(MAX_EXTERN_BUNDLE_EXTENSION "mxe64")
+elseif(APPLE)
+    set(MAX_EXTERN_BUNDLE_EXTENSION "mxo")
 else()
-    message(WARNING "PROJECT_NAME is not defined after max-pretarget.cmake. Cannot set custom external output name.")
+    # Fallback or error for other systems if necessary
+    set(MAX_EXTERN_BUNDLE_EXTENSION "mxe")
+    message(WARNING "Unsupported OS for Max external bundle extension, using .mxe as default.")
 endif()
 
-# Add the library using the PROJECT_NAME defined by max-pretarget.cmake (e.g., "max")
-# The actual output filename will be handled by max-posttarget.cmake using the variable we just set.
-add_library(${PROJECT_NAME} SHARED src/rmsoverlap~.cpp)
-
-# Link against the shared core library
-target_link_libraries(${PROJECT_NAME} PRIVATE SharedCore)
-target_include_directories(${PROJECT_NAME} PRIVATE ../../shared_core/include)
-
-# Max SDK specific includes and libraries
-target_include_directories(${PROJECT_NAME} PRIVATE "${MAX_SDK_PATH}/source/max-sdk-base/c74support/max-includes")
-target_include_directories(${PROJECT_NAME} PRIVATE "${MAX_SDK_PATH}/source/max-sdk-base/c74support/msp-includes")
-target_include_directories(${PROJECT_NAME} PRIVATE "${MAX_SDK_PATH}/source/max-sdk-base/c74support/jit-includes")
-
+# Find Max SDK libraries once (these are already outside the loop in your original file)
 if(WIN32)
     # For Windows, link against MaxAPI.lib, MaxAudio.lib, and jitlib.lib
     find_library(MAX_API_LIBRARY_PATH
@@ -128,55 +113,108 @@ if(WIN32)
 
     if(MAX_API_LIBRARY_PATH)
         message(STATUS "Found MaxAPI Library: ${MAX_API_LIBRARY_PATH}")
-        target_link_libraries(${PROJECT_NAME} PRIVATE "${MAX_API_LIBRARY_PATH}")
     else()
         message(FATAL_ERROR "MaxAPI library not found. Searched in common Max SDK locations.")
     endif()
 
     if(MAX_AUDIO_LIBRARY_PATH)
         message(STATUS "Found MaxAudio Library: ${MAX_AUDIO_LIBRARY_PATH}")
-        target_link_libraries(${PROJECT_NAME} PRIVATE "${MAX_AUDIO_LIBRARY_PATH}")
     else()
         message(WARNING "MaxAudio library not found. This might be okay if your external doesn't use MSP features.")
     endif()
 
     if(JIT_LIBRARY_PATH)
         message(STATUS "Found Jitter Library: ${JIT_LIBRARY_PATH}")
-        target_link_libraries(${PROJECT_NAME} PRIVATE "${JIT_LIBRARY_PATH}")
     else()
         message(WARNING "Jitter library (jitlib) not found. This might be okay if your external doesn't use Jitter features.")
     endif()
-
-elseif(APPLE)
-    # Link necessary frameworks for macOS
-    target_link_libraries(${PROJECT_NAME} PRIVATE "-framework CoreFoundation -framework CoreServices")
 endif()
 
-# Include Max SDK post-target script
-# This script will use the ${PROJECT_NAME}_EXTERN_OUTPUT_NAME variable we set.
-include(${MAX_SDK_BASE_SCRIPT_PATH}/max-posttarget.cmake)
+# Glob for all source files in the src directory
+file(GLOB MAX_SOURCE_FILES "src/*.c" "src/*.cpp")
 
-# Install rules
-install(TARGETS ${PROJECT_NAME}
-    BUNDLE DESTINATION "dist/max_medusa"
-    LIBRARY DESTINATION "dist/max_medusa"
-    RUNTIME DESTINATION "dist/max_medusa"
-    ARCHIVE DESTINATION "dist/max_medusa"
-)
-
-# Help file installation
-set(MAX_HELP_BUILD_DIR "${PROJECT_BINARY_DIR}/../../dist/max_medusa/help")
-file(MAKE_DIRECTORY ${MAX_HELP_BUILD_DIR})
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/help/rmsoverlap~.maxhelp")
-    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/help/rmsoverlap~.maxhelp" DESTINATION ${MAX_HELP_BUILD_DIR})
-    install(FILES "${MAX_HELP_BUILD_DIR}/rmsoverlap~.maxhelp" DESTINATION "dist/max_medusa/help")
+if(NOT MAX_SOURCE_FILES)
+    message(WARNING "No source files found in src/ to build Max externals.")
 endif()
 
-# Update the status message to reflect the name that should be used by the SDK
-if(PROJECT_NAME AND DEFINED ${PROJECT_NAME}_EXTERN_OUTPUT_NAME)
-    message(STATUS "Max external '${${PROJECT_NAME}_EXTERN_OUTPUT_NAME}' configured. Build it and place in Max search path.")
-else()
-    message(STATUS "Max external configured (default name). Build it and place in Max search path.")
-endif()
+foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
+    get_filename_component(RAW_BASENAME ${MAX_SOURCE_FILE} NAME_WE) # e.g., "rmsoverlap~" or "myobject"
+    string(REPLACE "~" "_tilde" TARGET_NAME_SUFFIX ${RAW_BASENAME})
+    set(CURRENT_MAX_TARGET "max_${TARGET_NAME_SUFFIX}") # Create a unique CMake target name, e.g., max_rmsoverlap_tilde
+
+    message(STATUS "Configuring Max external: ${RAW_BASENAME} (CMake Target: ${CURRENT_MAX_TARGET}) from source ${MAX_SOURCE_FILE}")
+
+    add_library(${CURRENT_MAX_TARGET} MODULE ${MAX_SOURCE_FILE})
+
+    # Link against the shared core library
+    target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE SharedCore)
+
+    # Max SDK specific includes
+    target_include_directories(${CURRENT_MAX_TARGET} PRIVATE
+        ../../shared_core/include
+        "${MAX_SDK_PATH}/source/max-sdk-base/c74support/max-includes"
+        "${MAX_SDK_PATH}/source/max-sdk-base/c74support/msp-includes"
+        "${MAX_SDK_PATH}/source/max-sdk-base/c74support/jit-includes"
+    )
+
+    # Link Max SDK libraries
+    if(WIN32)
+        if(MAX_API_LIBRARY_PATH)
+            target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "${MAX_API_LIBRARY_PATH}")
+        endif()
+        if(MAX_AUDIO_LIBRARY_PATH)
+            target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "${MAX_AUDIO_LIBRARY_PATH}")
+        endif()
+        if(JIT_LIBRARY_PATH)
+            target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "${JIT_LIBRARY_PATH}")
+        endif()
+    elseif(APPLE)
+        target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "-framework CoreFoundation -framework CoreServices")
+    endif()
+
+    # Manually apply naming convention and properties similar to max-posttarget.cmake
+    set_target_properties(${CURRENT_MAX_TARGET} PROPERTIES
+        PREFIX ""  # Max externals typically have no prefix (like 'lib')
+        OUTPUT_NAME "${RAW_BASENAME}" # Desired output name, e.g., "rmsoverlap~"
+        SUFFIX ".${MAX_EXTERN_BUNDLE_EXTENSION}"
+    )
+
+    if(APPLE)
+        set(DEFAULT_INFO_PLIST_PATH "${MAX_SDK_BASE_SCRIPT_PATH}/Info.plist.in")
+        if(NOT EXISTS ${DEFAULT_INFO_PLIST_PATH})
+            message(FATAL_ERROR "Default Info.plist for macOS not found at ${DEFAULT_INFO_PLIST_PATH}. This is required for bundling Max externals on macOS.")
+        endif()
+        set_target_properties(${CURRENT_MAX_TARGET} PROPERTIES
+            FRAMEWORK TRUE
+            BUNDLE TRUE
+            BUNDLE_EXTENSION "${MAX_EXTERN_BUNDLE_EXTENSION}" # Should be "mxo"
+            MACOSX_BUNDLE_INFO_PLIST "${DEFAULT_INFO_PLIST_PATH}"
+            # You might want to customize these per external if needed
+            MACOSX_BUNDLE_GUI_IDENTIFIER "com.cycling74.max.${RAW_BASENAME}"
+            MACOSX_BUNDLE_BUNDLE_NAME "${RAW_BASENAME}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0" # Or from a variable
+            MACOSX_BUNDLE_BUNDLE_VERSION "1.0" # Or from a variable
+        )
+    endif()
+
+    # Install rules for the current external
+    install(TARGETS ${CURRENT_MAX_TARGET}
+        BUNDLE DESTINATION "dist/max_medusa"
+        LIBRARY DESTINATION "dist/max_medusa"
+        RUNTIME DESTINATION "dist/max_medusa"
+        ARCHIVE DESTINATION "dist/max_medusa"
+    )
+
+    # Help file installation for the current external
+    set(MAX_HELP_FILE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/help/${RAW_BASENAME}.maxhelp")
+    if(EXISTS "${MAX_HELP_FILE_PATH}")
+        install(FILES "${MAX_HELP_FILE_PATH}" DESTINATION "dist/max_medusa/help")
+        message(STATUS "Found and configured help file for ${RAW_BASENAME}: ${MAX_HELP_FILE_PATH}")
+    else()
+        message(STATUS "No help file found for ${RAW_BASENAME} at ${MAX_HELP_FILE_PATH}")
+    endif()
+
+endforeach()
+
+message(STATUS "Max wrapper build configuration complete. Check messages above for individual externals.")
 
