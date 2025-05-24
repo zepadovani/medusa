@@ -1,5 +1,5 @@
 /**
- * @file rmsoverlap_max.cpp
+ * @file rmsoverlap~.cpp
  * @brief Max/MSP wrapper for RMSAnalyzer
  */
 

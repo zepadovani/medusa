@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
+
 # Try to find MAX_SDK_PATH from environment variable
 if(NOT MAX_SDK_PATH)
     if(DEFINED ENV{MAX_SDK_PATH})
@@ -32,8 +33,9 @@ if(NOT MAX_SDK_PATH)
             elseif(EXISTS "$ENV{HOME}/Documents/Max 8/Packages/max-sdk")
                 set(MAX_SDK_PATH_TEMP "$ENV{HOME}/Documents/Max 8/Packages/max-sdk")
             endif()
-        elseif(EXISTS "/usr/local/max-sdk") # Common Linux location
-             set(MAX_SDK_PATH_TEMP "/usr/local/max-sdk")
+        else()
+        # Linux or other OS
+            message(WARNING "Linux and other Operating Systems (i.e. not Windows or macOS) are not officially supported for Max SDK. Proceeding without setting MAX_SDK_PATH automatically. You may need to set it manually if building with Wine or a custom setup.")
         endif()
 
         # Fallback to a relative path if still not found
@@ -65,14 +67,25 @@ message(STATUS "Effective Max SDK Path: ${MAX_SDK_PATH}")
 set(MAX_SDK_BASE_SCRIPT_PATH "${MAX_SDK_PATH}/source/max-sdk-base/script")
 
 # Set the desired external name BEFORE including max-pretarget.cmake
-set(MAX_EXTERNAL_NAME rmsoverlap~)
+#set(MAX_EXTERNAL_NAME rmsoverlap~)
 
 # Include Max SDK pre-target script
 # This script is expected to call project() and set up PROJECT_NAME
+# It also sets a cached variable ${PROJECT_NAME}_EXTERN_OUTPUT_NAME
 include(${MAX_SDK_BASE_SCRIPT_PATH}/max-pretarget.cmake)
 
-# Add the library using the PROJECT_NAME defined by max-pretarget.cmake
-add_library(${PROJECT_NAME} SHARED src/rmsoverlap_max.cpp)
+# PROJECT_NAME is now set (likely to "max" based on the directory name "max")
+# Override the SDK's default output name for this project.
+# The variable name is constructed using the PROJECT_NAME defined by max-pretarget.cmake.
+if(PROJECT_NAME)
+    set(${PROJECT_NAME}_EXTERN_OUTPUT_NAME "rmsoverlap~" CACHE STRING "The name to give to the external output file/directory" FORCE)
+else()
+    message(WARNING "PROJECT_NAME is not defined after max-pretarget.cmake. Cannot set custom external output name.")
+endif()
+
+# Add the library using the PROJECT_NAME defined by max-pretarget.cmake (e.g., "max")
+# The actual output filename will be handled by max-posttarget.cmake using the variable we just set.
+add_library(${PROJECT_NAME} SHARED src/rmsoverlap~.cpp)
 
 # Link against the shared core library
 target_link_libraries(${PROJECT_NAME} PRIVATE SharedCore)
@@ -140,6 +153,7 @@ elseif(APPLE)
 endif()
 
 # Include Max SDK post-target script
+# This script will use the ${PROJECT_NAME}_EXTERN_OUTPUT_NAME variable we set.
 include(${MAX_SDK_BASE_SCRIPT_PATH}/max-posttarget.cmake)
 
 # Install rules
@@ -159,5 +173,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/help/rmsoverlap~.maxhelp")
     install(FILES "${MAX_HELP_BUILD_DIR}/rmsoverlap~.maxhelp" DESTINATION "dist/max_medusa/help")
 endif()
 
-message(STATUS "Max external '${MAX_EXTERNAL_NAME}' configured. Build it and place in Max search path.")
+# Update the status message to reflect the name that should be used by the SDK
+if(PROJECT_NAME AND DEFINED ${PROJECT_NAME}_EXTERN_OUTPUT_NAME)
+    message(STATUS "Max external '${${PROJECT_NAME}_EXTERN_OUTPUT_NAME}' configured. Build it and place in Max search path.")
+else()
+    message(STATUS "Max external configured (default name). Build it and place in Max search path.")
+endif()
 
