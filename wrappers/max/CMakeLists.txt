@@ -1,11 +1,23 @@
 cmake_minimum_required(VERSION 3.10)
 
-# Try to find MAX_SDK_PATH from environment variable
-if(NOT MAX_SDK_PATH)
+# Lógica de detecção do MAX_SDK_PATH
+if(MAX_SDK_PATH)
+    # Se MAX_SDK_PATH foi definido via -D ou está no cache, normaliza
+    file(TO_CMAKE_PATH "${MAX_SDK_PATH}" MAX_SDK_PATH_NORMALIZED)
+    set(MAX_SDK_PATH ${MAX_SDK_PATH_NORMALIZED})
+    message(STATUS "Usando MAX_SDK_PATH (variável CMake ou cache): ${MAX_SDK_PATH}")
+else()
+    # Tenta variável de ambiente
     if(DEFINED ENV{MAX_SDK_PATH})
         set(MAX_SDK_PATH_TEMP $ENV{MAX_SDK_PATH})
-        message(STATUS "Using MAX_SDK_PATH from environment variable: ${MAX_SDK_PATH_TEMP}")
+        message(STATUS "Usando MAX_SDK_PATH (variável de ambiente): ${MAX_SDK_PATH_TEMP}")
+    # Tenta o submódulo local 'thirdparty/max-sdk-base'
+    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../thirdparty/max-sdk-base")
+        set(MAX_SDK_PATH_TEMP "${CMAKE_CURRENT_SOURCE_DIR}/../../thirdparty/max-sdk-base")
+        message(STATUS "Usando MAX_SDK_PATH (submódulo local): ${MAX_SDK_PATH_TEMP}")
     else()
+        # Fallback para caminhos do sistema
+        message(STATUS "Submódulo 'thirdparty/max-sdk-base' e variável de ambiente MAX_SDK_PATH não encontrados. Tentando caminhos do sistema...")
         if(WIN32)
             # Check user's Documents folder for Max 9 and Max 8
             if(EXISTS "$ENV{USERPROFILE}/Documents/Max 9/Packages/max-sdk")
@@ -33,42 +45,38 @@ if(NOT MAX_SDK_PATH)
                 set(MAX_SDK_PATH_TEMP "$ENV{HOME}/Documents/Max 8/Packages/max-sdk")
             endif()
         else()
-        # Linux or other OS
-            message(WARNING "Linux and other Operating Systems (i.e. not Windows or macOS) are not officially supported for Max SDK. Proceeding without setting MAX_SDK_PATH automatically. You may need to set it manually if building with Wine or a custom setup.")
+            message(WARNING "OS não Windows/macOS. Detecção automática do MAX_SDK_PATH pode falhar.")
         endif()
 
-        # Fallback to a relative path if still not found
-        if(NOT MAX_SDK_PATH_TEMP AND EXISTS "${CMAKE_SOURCE_DIR}/../../MaxSDK")
+        if(NOT MAX_SDK_PATH_TEMP AND EXISTS "${CMAKE_SOURCE_DIR}/../../MaxSDK") # Fallback genérico
             set(MAX_SDK_PATH_TEMP "${CMAKE_SOURCE_DIR}/../../MaxSDK")
+            message(STATUS "Usando MAX_SDK_PATH (fallback relativo genérico): ${MAX_SDK_PATH_TEMP}")
         endif()
 
         if(NOT MAX_SDK_PATH_TEMP)
-            message(FATAL_ERROR "MAX_SDK_PATH could not be automatically determined. "
-                                "Please set it via CMake variable (-DMAX_SDK_PATH=...), "
-                                "environment variable, or ensure Max SDK is in a standard location.")
+            message(FATAL_ERROR "MAX_SDK_PATH não pôde ser determinado automaticamente. Verifique 'thirdparty/max-sdk-base', caminhos do sistema, ou defina MAX_SDK_PATH.")
         else()
-            message(STATUS "Automatically determined Max SDK Path: ${MAX_SDK_PATH_TEMP}")
+            message(STATUS "MAX_SDK_PATH determinado (fallback sistema/genérico): ${MAX_SDK_PATH_TEMP}")
         endif()
     endif()
-    # Normalize the path and set the final MAX_SDK_PATH variable
-    file(TO_CMAKE_PATH "${MAX_SDK_PATH_TEMP}" MAX_SDK_PATH)
-else()
-    # If MAX_SDK_PATH was set as a CMake variable, normalize it too
-    file(TO_CMAKE_PATH "${MAX_SDK_PATH}" MAX_SDK_PATH_NORMALIZED)
-    set(MAX_SDK_PATH ${MAX_SDK_PATH_NORMALIZED})
-    message(STATUS "Using MAX_SDK_PATH from CMake variable or cache: ${MAX_SDK_PATH}")
+
+    # Normaliza e define MAX_SDK_PATH no cache
+    if(MAX_SDK_PATH_TEMP)
+        file(TO_CMAKE_PATH "${MAX_SDK_PATH_TEMP}" MAX_SDK_PATH_NORMALIZED_TEMP)
+        set(MAX_SDK_PATH ${MAX_SDK_PATH_NORMALIZED_TEMP} CACHE PATH "Caminho para o Max SDK")
+    elseif(NOT MAX_SDK_PATH) # Se ainda não estiver definido
+         message(FATAL_ERROR "MAX_SDK_PATH não pôde ser determinado.")
+    endif()
 endif()
 
-# This message will show the final path being used
-message(STATUS "Effective Max SDK Path: ${MAX_SDK_PATH}")
+message(STATUS "Caminho efetivo do Max SDK: ${MAX_SDK_PATH}")
 
-# Define MAX_SDK_BASE_SCRIPT_PATH
-set(MAX_SDK_BASE_SCRIPT_PATH "${MAX_SDK_PATH}/source/max-sdk-base/script")
+# Define MAX_SDK_BASE_SCRIPT_PATH (assumindo que MAX_SDK_PATH aponta para a raiz do max-sdk-base)
+set(MAX_SDK_BASE_SCRIPT_PATH "${MAX_SDK_PATH}/script")
+message(STATUS "Caminho dos scripts do Max SDK: ${MAX_SDK_BASE_SCRIPT_PATH}")
 
-# Include Max SDK pre-target script ONCE for common setup.
-# This script is expected to call project() (e.g., project(max)) and set up common configurations.
+# Inclui o script pre-target do Max SDK
 include(${MAX_SDK_BASE_SCRIPT_PATH}/max-pretarget.cmake)
-
 
 set(OUT_DIST_DIR "${PROJECT_BINARY_DIR}/../..")
 
@@ -88,31 +96,15 @@ if(WIN32)
     # For Windows, link against MaxAPI.lib, MaxAudio.lib, and jitlib.lib
     find_library(MAX_API_LIBRARY_PATH
         NAMES MaxAPI MaxAPI.lib
-        HINTS
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/max-includes/x64"
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/max-includes/lib/x64"
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/lib/x64"
-            "${MAX_SDK_PATH}/lib/x64"
-        REQUIRED
-    )
+        HINTS "${MAX_SDK_PATH}/c74support/lib/x64" "${MAX_SDK_PATH}/c74support/max-includes/lib/x64" REQUIRED)
 
     find_library(MAX_AUDIO_LIBRARY_PATH
         NAMES MaxAudio MaxAudio.lib
-        HINTS
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/msp-includes/x64"
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/msp-includes/lib/x64"
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/lib/x64"
-            "${MAX_SDK_PATH}/lib/x64"
-    )
+        HINTS "${MAX_SDK_PATH}/c74support/lib/x64" "${MAX_SDK_PATH}/c74support/msp-includes/lib/x64")
 
     find_library(JIT_LIBRARY_PATH
         NAMES jitlib jitlib.lib
-        HINTS
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/jit-includes/x64"
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/jit-includes/lib/x64"
-            "${MAX_SDK_PATH}/source/max-sdk-base/c74support/lib/x64"
-            "${MAX_SDK_PATH}/lib/x64"
-    )
+        HINTS "${MAX_SDK_PATH}/c74support/lib/x64" "${MAX_SDK_PATH}/c74support/jit-includes/lib/x64")
 
     if(MAX_API_LIBRARY_PATH)
         message(STATUS "Found MaxAPI Library: ${MAX_API_LIBRARY_PATH}")
@@ -152,12 +144,12 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
     # Link against the shared core library
     target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE SharedCore)
 
-    # Max SDK specific includes
+    # Max SDK specific includes (ajustado para max-sdk-base)
     target_include_directories(${CURRENT_MAX_TARGET} PRIVATE
         ../../shared_core/include
-        "${MAX_SDK_PATH}/source/max-sdk-base/c74support/max-includes"
-        "${MAX_SDK_PATH}/source/max-sdk-base/c74support/msp-includes"
-        "${MAX_SDK_PATH}/source/max-sdk-base/c74support/jit-includes"
+        "${MAX_SDK_PATH}/c74support/max-includes"
+        "${MAX_SDK_PATH}/c74support/msp-includes"
+        "${MAX_SDK_PATH}/c74support/jit-includes"
     )
 
     # Link Max SDK libraries
@@ -187,16 +179,16 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
     )
 
     if(APPLE)
-        set(DEFAULT_INFO_PLIST_PATH "${MAX_SDK_BASE_SCRIPT_PATH}/Info.plist.in")
+        # Caminho do Info.plist ajustado para max-sdk-base
+        set(DEFAULT_INFO_PLIST_PATH "${MAX_SDK_PATH}/script/Info.plist.in")
         if(NOT EXISTS ${DEFAULT_INFO_PLIST_PATH})
-            message(FATAL_ERROR "Default Info.plist for macOS not found at ${DEFAULT_INFO_PLIST_PATH}. This is required for bundling Max externals on macOS.")
+            message(FATAL_ERROR "Info.plist padrão para macOS não encontrado em ${DEFAULT_INFO_PLIST_PATH}.")
         endif()
         set_target_properties(${CURRENT_MAX_TARGET} PROPERTIES
             FRAMEWORK TRUE
             BUNDLE TRUE
             BUNDLE_EXTENSION "${MAX_EXTERN_BUNDLE_EXTENSION}" # Should be "mxo"
             MACOSX_BUNDLE_INFO_PLIST "${DEFAULT_INFO_PLIST_PATH}"
-            # You might want to customize these per external if needed
             MACOSX_BUNDLE_GUI_IDENTIFIER "com.cycling74.max.${RAW_BASENAME}"
             MACOSX_BUNDLE_BUNDLE_NAME "${RAW_BASENAME}"
             MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0" # Or from a variable
