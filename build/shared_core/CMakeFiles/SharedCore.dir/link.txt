@@ -1,2 +1,0 @@
-/usr/bin/ar qc libSharedCore.a CMakeFiles/SharedCore.dir/src/rms_analyzer.cpp.o CMakeFiles/SharedCore.dir/src/audio_utils.cpp.o CMakeFiles/SharedCore.dir/src/windowing.cpp.o
-/usr/bin/ranlib libSharedCore.a
