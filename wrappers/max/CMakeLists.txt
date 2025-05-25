@@ -96,15 +96,24 @@ if(WIN32)
     # For Windows, link against MaxAPI.lib, MaxAudio.lib, and jitlib.lib
     find_library(MAX_API_LIBRARY_PATH
         NAMES MaxAPI MaxAPI.lib
-        HINTS "${MAX_SDK_PATH}/c74support/lib/x64" "${MAX_SDK_PATH}/c74support/max-includes/lib/x64" REQUIRED)
+        HINTS 
+            "${MAX_SDK_PATH}/c74support/max-includes/x64"  # Caminho corrigido
+            "${MAX_SDK_PATH}/c74support/lib/x64"           # Mantido como alternativa
+        REQUIRED)
 
     find_library(MAX_AUDIO_LIBRARY_PATH
         NAMES MaxAudio MaxAudio.lib
-        HINTS "${MAX_SDK_PATH}/c74support/lib/x64" "${MAX_SDK_PATH}/c74support/msp-includes/lib/x64")
+        HINTS 
+            "${MAX_SDK_PATH}/c74support/msp-includes/x64"  # Caminho corrigido
+            "${MAX_SDK_PATH}/c74support/lib/x64"           # Mantido como alternativa
+    )
 
     find_library(JIT_LIBRARY_PATH
         NAMES jitlib jitlib.lib
-        HINTS "${MAX_SDK_PATH}/c74support/lib/x64" "${MAX_SDK_PATH}/c74support/jit-includes/lib/x64")
+        HINTS 
+            "${MAX_SDK_PATH}/c74support/jit-includes/x64"  # Caminho corrigido
+            "${MAX_SDK_PATH}/c74support/lib/x64"           # Mantido como alternativa
+    )
 
     if(MAX_API_LIBRARY_PATH)
         message(STATUS "Found MaxAPI Library: ${MAX_API_LIBRARY_PATH}")
