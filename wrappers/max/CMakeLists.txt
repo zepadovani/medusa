@@ -181,11 +181,15 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
     set(C74_CURRENT_RAW_NAME ${RAW_BASENAME})   # SDK-specific variable for current raw name
     include(${MAX_SDK_BASE_SCRIPT_PATH}/max-posttarget.cmake)
 
-    # Set output directories. max-posttarget.cmake handles bundle naming, suffix, and other properties.
+    # Set output directories and ensure the OUTPUT_NAME is correctly set to RAW_BASENAME.
+    # max-posttarget.cmake should handle bundle naming, suffix, and other properties,
+    # but we explicitly set OUTPUT_NAME here to ensure it's "rmsoverlap~".
     set_target_properties(${CURRENT_MAX_TARGET} PROPERTIES
+        OUTPUT_NAME              "${RAW_BASENAME}" # Ensure bundle name is rmsoverlap~
+
         RUNTIME_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
         LIBRARY_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
-        BUNDLE_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
+        BUNDLE_OUTPUT_DIRECTORY  "${OUT_DIST_DIR}/max"
     )
 
     # Install rules for the current external

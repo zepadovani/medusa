@@ -1,0 +1,9 @@
+{
+	"InstallScripts" : 
+	[
+		"/Users/padovani/Documents/dev/medusa/build/cmake_install.cmake",
+		"/Users/padovani/Documents/dev/medusa/build/shared_core/cmake_install.cmake",
+		"/Users/padovani/Documents/dev/medusa/build/wrappers/max/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
