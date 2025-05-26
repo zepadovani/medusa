@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.18)
 project(rmsoverlap_pd_wrapper CXX)
 
-# --- pd.cmake Configuration ---
+set(PD_DIST_DIR "pd-objects" CACHE STRING "Directory for PD objects in the distribution")
 
+# --- pd.cmake Configuration ---
 # Specify PD version, particularly for Windows, to guide pd.cmake's download logic.
 # pd.cmake uses this to construct download URLs (e.g., for http://msp.ucsd.edu/Software/pd-${PD_VERSION}.msw.zip).
 if(WIN32)

@@ -1,0 +1,57 @@
+class:: RMSoverlap
+summary:: Calculates Root Mean Square of an audio signal over a sliding window with overlap.
+related:: Classes/Amplitude, Classes/Loudness
+categories:: UGens>Analysis>Amplitude
+
+description::
+RMSoverlap processes an input audio signal, calculating the Root Mean Square (RMS) amplitude.
+It uses a sliding window approach, allowing for overlapping windows to provide a smoother RMS envelope.
+The window size and hop size (determining the overlap) can be specified.
+
+instancemethods::
+
+method::ar, kr
+Calculates the RMS of the input signal.
+argument::in
+The input audio signal.
+argument::winSize
+The size of the analysis window in samples. Defaults to 512.
+argument::hopSize
+The hop size in samples (i.e., the amount the window slides forward for each calculation).
+Determines the overlap between successive windows. Defaults to 256 (resulting in 50% overlap if winSize is 512).
+Overlap = (winSize - hopSize) / winSize.
+argument::mul
+Output amplitude multiplier.
+argument::add
+Output amplitude offset.
+
+returns:: A UGen representing the calculated RMS signal.
+
+examples::
+
+code::
+// Basic usage: RMS of a white noise signal
+{ RMSoverlap.ar(WhiteNoise.ar(0.2)) }.scope;
+
+// With a sine wave, notice the envelope
+{ RMSoverlap.ar(SinOsc.ar(440, 0, 0.2), winSize: 1024, hopSize: 128) }.scope;
+
+// Modulate window size and hop size
+{
+    var input = PinkNoise.ar(0.5);
+    var winSize = LFSaw.kr(0.2, 0, 512, 1024); // Modulate winSize between 512 and 1536
+    var hopSize = LFSaw.kr(0.3, 0, 128, 512);  // Modulate hopSize between 128 and 640
+    RMSoverlap.ar(input, winSize: winSize, hopSize: hopSize)
+}.plot(0.1);
+
+// Using kr for control rate RMS
+(
+Ndef(\rms_control, {
+    var input = LFSaw.ar(1).range(-1, 1); // A control-rate signal
+    RMSoverlap.kr(input, winSize: 256, hopSize: 64)
+}).play;
+)
+
+Ndef(\rms_control).scope;
+Ndef(\rms_control).clear;
+::

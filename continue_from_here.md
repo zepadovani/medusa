@@ -1,2 +1,0 @@
-- Uniformizar lugar em que objetos são compilados.
-- Melhorar flags de compilação?
