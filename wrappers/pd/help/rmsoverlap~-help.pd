@@ -1,11 +1,16 @@
-#N canvas 801 360 450 558 12;
+#N canvas 801 123 450 558 12;
 #X declare -lib else;
-#X obj 121 119 noise~;
+#X obj 44 75 noise~;
 #X obj 231 77 declare -lib else;
 #X obj 128 263 else/scope~ 200 100 256 3 8 -1 1 0 0 0 0 30 30 30 190 190 190 160 160 160 0 empty;
 #X obj 286 215 print~;
 #X obj 298 176 bng 20 250 50 0 empty empty empty 0 -10 0 12 #fcfcfc #000000 #000000;
 #X obj 121 169 rmsoverlap~ 1024 512;
+#X obj 44 99 *~;
+#X obj 131 99 osc~ 0.2;
+#X connect 0 0 6 0;
 #X connect 4 0 3 0;
 #X connect 5 0 2 0;
 #X connect 5 0 3 0;
+#X connect 6 0 5 0;
+#X connect 7 0 6 1;

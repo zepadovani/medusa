@@ -59,14 +59,14 @@ if(WIN32)
         message(STATUS "Pure Data already extracted in ${PD_EXPECTED_EXTRACTED_FOLDER}")
     endif()
 
-    # Set PD_INCLUDE_DIR and PD_BIN_DIR for pd.cmake to use this version
+    # Set PD_INCLUDE_DIR and PDBINDIR for pd.cmake to use this version
     # These paths point into the extracted "pd-${PD_VERSION}" folder
     if(EXISTS "${PD_EXPECTED_EXTRACTED_FOLDER}/src" AND EXISTS "${PD_EXPECTED_EXTRACTED_FOLDER}/bin")
         set(PD_ROOT_DIR "${PD_EXPECTED_EXTRACTED_FOLDER}" CACHE PATH "Root directory of manually provided PD SDK" FORCE)
         set(PD_SOURCES_PATH "${PD_EXPECTED_EXTRACTED_FOLDER}/src" CACHE PATH "Path to PD sources (used by pd.cmake)" FORCE)
         set(PD_INCLUDE_DIR "${PD_EXPECTED_EXTRACTED_FOLDER}/src" CACHE PATH "Path to PD include directory" FORCE)
-        set(PD_BIN_DIR "${PD_EXPECTED_EXTRACTED_FOLDER}/bin" CACHE PATH "Path to PD bin directory" FORCE)
-        set(PD_LIBRARY "${PD_EXPECTED_EXTRACTED_FOLDER}/bin/pd.lib" CACHE FILEPATH "Path to pd.lib" FORCE)
+        set(PDBINDIR "${PD_EXPECTED_EXTRACTED_FOLDER}/bin" CACHE PATH "Path to PD bin directory (used by pd.cmake)" FORCE)
+        set(PD_LIBRARY "${PDBINDIR}/pd.lib" CACHE FILEPATH "Path to pd.lib" FORCE)
 
         # Explicitly tell pd.cmake not to search system or download again
         set(PD_USE_SYSTEM OFF CACHE BOOL "Do not use system-installed Pd" FORCE)
@@ -76,7 +76,7 @@ if(WIN32)
         message(STATUS "  PD_ROOT_DIR: ${PD_ROOT_DIR}")
         message(STATUS "  PD_SOURCES_PATH: ${PD_SOURCES_PATH}")
         message(STATUS "  PD_INCLUDE_DIR: ${PD_INCLUDE_DIR}")
-        message(STATUS "  PD_BIN_DIR: ${PD_BIN_DIR}")
+        message(STATUS "  PDBINDIR: ${PDBINDIR}")
         message(STATUS "  PD_LIBRARY: ${PD_LIBRARY}")
         message(STATUS "  PD_USE_SYSTEM: ${PD_USE_SYSTEM}")
         message(STATUS "  PD_DOWNLOAD: ${PD_DOWNLOAD}")
@@ -137,29 +137,27 @@ pd_add_external(rmsoverlap~ src/rmsoverlap_pd.cpp
     TARGET rmsoverlap_tilde_pd # Explicit CMake target name
 )
 
-# Explicitly link pd.lib if on Windows, to ensure it's correctly linked.
-# This is done after pd_add_external to make sure the target exists.
-if(WIN32 AND PD_LIBRARY AND TARGET rmsoverlap_tilde_pd)
-    message(STATUS "DEBUG: Explicitly linking target 'rmsoverlap_tilde_pd' with PD_LIBRARY: ${PD_LIBRARY}")
-    target_link_libraries(rmsoverlap_tilde_pd PRIVATE "${PD_LIBRARY}")
-else()
-    if(WIN32 AND NOT PD_LIBRARY)
-        message(WARNING "DEBUG: PD_LIBRARY is not set. Cannot explicitly link pd.lib.")
-    endif()
-endif()
-
 # --- Configure Output and Dependencies ---
 
 # Set the output directory for the compiled external.
-# This path is relative to this subproject's binary directory (e.g., build/wrappers/pd/).
-# Output will be in build/dist/pd_medusa/
-set_target_properties(rmsoverlap_tilde_pd PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
-)
+# pd.cmake might also set this, but we can try to enforce our dist structure.
+# The suffix might also be managed by pd_add_external.
+# Let's try to re-set the suffix here if pd.cmake is not respecting PD_EXTERNAL_SUFFIX.
+if(WIN32 AND DEFINED PD_EXTERNAL_SUFFIX AND TARGET rmsoverlap_tilde_pd)
+    message(STATUS "Re-asserting SUFFIX for rmsoverlap_tilde_pd to ${PD_EXTERNAL_SUFFIX}")
+    set_target_properties(rmsoverlap_tilde_pd PROPERTIES
+        SUFFIX "${PD_EXTERNAL_SUFFIX}"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+    )
+else()
+    set_target_properties(rmsoverlap_tilde_pd PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+    )
+endif()
 
 # Link against the shared core library.
-# 'SharedCore' should be a target defined in shared_core/CMakeLists.txt.
 target_link_libraries(rmsoverlap_tilde_pd PRIVATE SharedCore)
 
 # Add include directory for the shared_core library.
