@@ -122,7 +122,7 @@ static void rmsoverlap_tilde_cpp_window(t_rmsoverlap_tilde_cpp *x, t_symbol *s, 
         }
     } else if (argc > 0 && argv[0].a_type == A_FLOAT) {
         char buf[7]; // "xxxxxx" + null
-        sprintf(buf, "%f", atom_getfloat(&argv[0]));
+        snprintf(buf, sizeof(buf), "%f", atom_getfloat(&argv[0]));
         x->x_win_type = string_to_window_type(buf);
          if (x->analyzer) {
             x->analyzer->setWindowType(x->x_win_type);
@@ -141,7 +141,7 @@ static void rmsoverlap_tilde_cpp_winalign(t_rmsoverlap_tilde_cpp *x, t_symbol *s
         }
     } else if (argc > 0 && argv[0].a_type == A_FLOAT) {
         char buf[7]; 
-        sprintf(buf, "%f", atom_getfloat(&argv[0]));
+        snprintf(buf, sizeof(buf), "%f", atom_getfloat(&argv[0]));
         x->x_win_align = string_to_window_alignment(buf);
         if (x->analyzer) {
             x->analyzer->setZeroPadding(x->x_zero_padding_factor, x->x_win_align);
