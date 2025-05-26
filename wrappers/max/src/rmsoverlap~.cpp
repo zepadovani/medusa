@@ -202,12 +202,12 @@ void rmsoverlap_max_free(t_rmsoverlap_max *x) {
 
 void rmsoverlap_max_assist(t_rmsoverlap_max *x, void *b, long m, long a, char *s) {
     if (m == ASSIST_INLET) {
-        sprintf(s, "Signal Input / Messages");
+        snprintf(s, 256, "Signal Input / Messages"); 
     } else { // ASSIST_OUTLET
         if (a == 0) {
-            sprintf(s, "RMS Signal Output");
+            snprintf(s, 256, "RMS Signal Output");
         } else if (a == 1) {
-            sprintf(s, "List Output (get_window, etc.)");
+            snprintf(s, 256, "List Output (get_window, etc.)");
         }
     }
 }
