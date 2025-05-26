@@ -1,1 +1,2 @@
-Aparentemente compilando bem no windows, max e linux, pd e max.
+- Uniformizar lugar em que objetos são compilados.
+- Melhorar flags de compilação?

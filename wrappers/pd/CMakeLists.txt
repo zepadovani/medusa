@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.18)
 project(rmsoverlap_pd_wrapper CXX)
 
+
+set(PD_DIST_DIR "pd-objects" CACHE STRING "Directory for PD external distribution")
+
 # --- pd.cmake Configuration ---
 
 # Specify PD version, particularly for Windows, to guide pd.cmake's download logic.
@@ -145,15 +148,15 @@ if(TARGET rmsoverlap_tilde_pd)
         message(STATUS "Asserting SUFFIX for rmsoverlap_tilde_pd to ${PD_EXTERNAL_SUFFIX}")
         set_target_properties(rmsoverlap_tilde_pd PROPERTIES
             SUFFIX "${PD_EXTERNAL_SUFFIX}"
-            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
-            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/${PD_DIST_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/${PD_DIST_DIR}"
         )
     else()
         # Fallback if PD_EXTERNAL_SUFFIX is not defined for some reason
         message(STATUS "PD_EXTERNAL_SUFFIX not defined. Setting default output directories for rmsoverlap_tilde_pd.")
         set_target_properties(rmsoverlap_tilde_pd PROPERTIES
-            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
-            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/${PD_DIST_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/${PD_DIST_DIR}"
         )
     endif()
 else()

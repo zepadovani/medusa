@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
 
+set(MAX_DIST_DIR "max-objects" CACHE STRING "Directory for Max external distribution")
+
 # Lógica de detecção do MAX_SDK_PATH
 if(MAX_SDK_PATH)
     # Se MAX_SDK_PATH foi definido via -D ou está no cache, normaliza
@@ -78,7 +80,7 @@ message(STATUS "Caminho dos scripts do Max SDK: ${MAX_SDK_BASE_SCRIPT_PATH}")
 # Inclui o script pre-target do Max SDK
 include(${MAX_SDK_BASE_SCRIPT_PATH}/max-pretarget.cmake)
 
-set(OUT_DIST_DIR "${PROJECT_BINARY_DIR}/../..")
+set(OUT_DIST_DIR "${PROJECT_BINARY_DIR}/../../dist/${MAX_DIST_DIR}" CACHE PATH "Output directory for Max externals")
 
 # Determine Max external bundle extension once
 if(WIN32)
@@ -197,9 +199,9 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
         OUTPUT_NAME "${RAW_BASENAME}" # Desired output name, e.g., "rmsoverlap~"
         SUFFIX ".${MAX_EXTERN_BUNDLE_EXTENSION}"
         # Set the output directory for the compiled externals within the build tree
-        RUNTIME_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
-        LIBRARY_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
-        BUNDLE_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
+        RUNTIME_OUTPUT_DIRECTORY "${OUT_DIST_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "${OUT_DIST_DIR}"
+        BUNDLE_OUTPUT_DIRECTORY "${OUT_DIST_DIR}"
     )
 
     if(APPLE)
@@ -221,12 +223,12 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
     endif()
 
     # Install rules for the current external
-    install(TARGETS ${CURRENT_MAX_TARGET}
-        BUNDLE DESTINATION "dist/max_medusa" # For cmake --install
-        LIBRARY DESTINATION "dist/max_medusa" # For cmake --install
-        RUNTIME DESTINATION "dist/max_medusa" # For cmake --install
-        ARCHIVE DESTINATION "dist/max_medusa" # For cmake --install
-    )
+    # install(TARGETS ${CURRENT_MAX_TARGET}
+    #     BUNDLE DESTINATION "dist/max_medusa" # For cmake --install
+    #     LIBRARY DESTINATION "dist/max_medusa" # For cmake --install
+    #     RUNTIME DESTINATION "dist/max_medusa" # For cmake --install
+    #     ARCHIVE DESTINATION "dist/max_medusa" # For cmake --install
+    # )
 
     # Help file handling
     set(MAX_HELP_FILE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/help/${RAW_BASENAME}.maxhelp")
