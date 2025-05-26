@@ -153,17 +153,17 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
     # Link against the shared core library
     target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE SharedCore)
 
-    # Max SDK specific includes (using variables from max-pretarget.cmake)
+    # Max SDK specific includes (ajustado para max-sdk-base)
     target_include_directories(${CURRENT_MAX_TARGET} PRIVATE
         ../../shared_core/include
-        "${MAX_SDK_INCLUDES}"        # From max-pretarget
-        "${MAX_SDK_MSP_INCLUDES}"   # From max-pretarget
-        "${MAX_SDK_JIT_INCLUDES}"   # From max-pretarget
+        "${MAX_SDK_PATH}/c74support/max-includes"
+        "${MAX_SDK_PATH}/c74support/msp-includes"
+        "${MAX_SDK_PATH}/c74support/jit-includes"
     )
 
     # Link Max SDK libraries
     if(WIN32)
-        if(MAX_API_LIBRARY_PATH) # These are found by find_library earlier in the script
+        if(MAX_API_LIBRARY_PATH)
             target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "${MAX_API_LIBRARY_PATH}")
         endif()
         if(MAX_AUDIO_LIBRARY_PATH)
@@ -172,25 +172,38 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
         if(JIT_LIBRARY_PATH)
             target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "${JIT_LIBRARY_PATH}")
         endif()
-    endif(WIN32)
+    elseif(APPLE)
+        target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "-framework CoreFoundation -framework CoreServices")
+    endif()
 
-    # Prepare variables that max-posttarget.cmake might expect and include the script.
-    set(PROJECT_NAME ${CURRENT_MAX_TARGET}) # The CMake target name for the current external
-    set(TARGET_NAME ${RAW_BASENAME})      # The raw object name (e.g., "myobject~")
-    set(C74_CURRENT_TARGET ${CURRENT_MAX_TARGET}) # SDK-specific variable for current CMake target
-    set(C74_CURRENT_RAW_NAME ${RAW_BASENAME})   # SDK-specific variable for current raw name
-    include(${MAX_SDK_BASE_SCRIPT_PATH}/max-posttarget.cmake)
-
-    # Set output directories and ensure the OUTPUT_NAME is correctly set to RAW_BASENAME.
-    # max-posttarget.cmake should handle bundle naming, suffix, and other properties,
-    # but we explicitly set OUTPUT_NAME here to ensure it's "rmsoverlap~".
+    # Manually apply naming convention and properties similar to max-posttarget.cmake
     set_target_properties(${CURRENT_MAX_TARGET} PROPERTIES
-        OUTPUT_NAME              "${RAW_BASENAME}" # Ensure bundle name is rmsoverlap~
-
+        PREFIX ""  # Max externals typically have no prefix (like 'lib')
+        OUTPUT_NAME "${RAW_BASENAME}" # Desired output name, e.g., "rmsoverlap~"
+        SUFFIX ".${MAX_EXTERN_BUNDLE_EXTENSION}"
+        # Set the output directory for the compiled externals within the build tree
         RUNTIME_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
         LIBRARY_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
-        BUNDLE_OUTPUT_DIRECTORY  "${OUT_DIST_DIR}/max"
+        BUNDLE_OUTPUT_DIRECTORY "${OUT_DIST_DIR}/max"
     )
+
+    if(APPLE)
+        # Caminho do Info.plist ajustado para max-sdk-base
+        set(DEFAULT_INFO_PLIST_PATH "${MAX_SDK_PATH}/script/Info.plist.in")
+        if(NOT EXISTS ${DEFAULT_INFO_PLIST_PATH})
+            message(FATAL_ERROR "Info.plist padrão para macOS não encontrado em ${DEFAULT_INFO_PLIST_PATH}.")
+        endif()
+        set_target_properties(${CURRENT_MAX_TARGET} PROPERTIES
+            FRAMEWORK TRUE
+            BUNDLE TRUE
+            BUNDLE_EXTENSION "${MAX_EXTERN_BUNDLE_EXTENSION}" # Should be "mxo"
+            MACOSX_BUNDLE_INFO_PLIST "${DEFAULT_INFO_PLIST_PATH}"
+            MACOSX_BUNDLE_GUI_IDENTIFIER "com.cycling74.max.${RAW_BASENAME}"
+            MACOSX_BUNDLE_BUNDLE_NAME "${RAW_BASENAME}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0" # Or from a variable
+            MACOSX_BUNDLE_BUNDLE_VERSION "1.0" # Or from a variable
+        )
+    endif()
 
     # Install rules for the current external
     install(TARGETS ${CURRENT_MAX_TARGET}

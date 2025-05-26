@@ -1,73 +1,188 @@
 cmake_minimum_required(VERSION 3.18)
-project(PdIntegration)
+project(rmsoverlap_pd_wrapper CXX)
 
-# Set the path to pd.cmake relative to this CMakeLists.txt file
-# Adjust this path if pd.cmake is located elsewhere in your project structure
-set(PDCMAKE_DIR ../../thirdparty/pd.cmake CACHE PATH "Path to pd.cmake") # Adjusted path
-include(${PDCMAKE_DIR}/pd.cmake)
+# --- pd.cmake Configuration ---
 
-# Add the PD object source file using pd_add_external
-# pd_add_external will handle naming, suffixes, and basic PD include directories.
-pd_add_external(rmsoverlap~ src/rmsoverlap_pd.cpp
-    TARGET rmsoverlap_tilde_cpp # Explicit target name to avoid issues with '~'
-)
+# Specify PD version, particularly for Windows, to guide pd.cmake's download logic.
+# pd.cmake uses this to construct download URLs (e.g., for http://msp.ucsd.edu/Software/pd-${PD_VERSION}.msw.zip).
+if(WIN32)
+    set(PD_VERSION "0.55-2" CACHE STRING "Pure Data version for Windows")
+    message(STATUS "PD_VERSION set to ${PD_VERSION} for Windows.")
 
-# Set the output directory for the compiled external
-set_target_properties(rmsoverlap_tilde_cpp PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/../../dist/pd_medusa"
-    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/../../dist/pd_medusa"
-)
+    # --- Manual PD Download and Extraction for Windows ---
+    set(PD_MSW_URL "http://msp.ucsd.edu/Software/pd-${PD_VERSION}.msw.zip")
+    # Using CMAKE_BINARY_DIR for paths like build/tmp and build/pd_sdk
+    set(PD_DOWNLOAD_TARGET_DIR "${CMAKE_BINARY_DIR}/tmp")
+    set(PD_ZIP_FILE "${PD_DOWNLOAD_TARGET_DIR}/pd-${PD_VERSION}.msw.zip")
+    set(PD_EXTRACT_TARGET_DIR "${CMAKE_BINARY_DIR}/pd_windows_binary")
 
-# Custom PD external extension logic based on OS and architecture
-if(APPLE)
-   set(PD_EXTENSION ".darwin-fat-32.so" CACHE STRING "File extension for pd external")
-elseif(UNIX AND NOT APPLE) # Ensure this doesn't overlap with APPLE
-   if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "x86_64")
-          set(PD_EXTENSION ".l_amd64" CACHE STRING "File extension for pd external")
-   else() # Defaults to arm64 for other UNIX architectures as per user's structure
-          set(PD_EXTENSION ".l_arm64" CACHE STRING "File extension for pd external")
-   endif()
-elseif(WIN32)
-   # User requested .m_amd64; PD externals are typically .dll on Windows.
-   # This will override the default extension set by pd.cmake.
-   set(PD_EXTENSION ".m_amd64" CACHE STRING "File extension for pd external")
+    # Ensure target directories exist
+    file(MAKE_DIRECTORY ${PD_DOWNLOAD_TARGET_DIR})
+    file(MAKE_DIRECTORY ${PD_EXTRACT_TARGET_DIR})
+
+    # Download PD only if the ZIP file doesn't exist
+    if(NOT EXISTS "${PD_ZIP_FILE}")
+        message(STATUS "Downloading Pure Data from ${PD_MSW_URL} to ${PD_ZIP_FILE}")
+        file(DOWNLOAD ${PD_MSW_URL} ${PD_ZIP_FILE}
+             SHOW_PROGRESS
+             STATUS download_status
+             TIMEOUT 300 # 5 minutes timeout
+        )
+        list(GET download_status 0 download_error_code)
+        if(NOT download_error_code EQUAL 0)
+            message(FATAL_ERROR "Failed to download Pure Data: ${download_status}")
+        endif()
+    else()
+        message(STATUS "Pure Data ZIP already downloaded: ${PD_ZIP_FILE}")
+    endif()
+
+    # Extract PD only if not already extracted (check for a key directory)
+    # The zip typically contains a top-level folder like "pd-0.55-2"
+    set(PD_EXPECTED_EXTRACTED_FOLDER "${PD_EXTRACT_TARGET_DIR}/pd-${PD_VERSION}")
+    set(PD_EXTRACT_CHECK_DIR "${PD_EXPECTED_EXTRACTED_FOLDER}/src") # Check for the 'src' dir
+
+    if(NOT EXISTS "${PD_EXTRACT_CHECK_DIR}")
+        message(STATUS "Extracting ${PD_ZIP_FILE} to ${PD_EXTRACT_TARGET_DIR}")
+        execute_process(
+            COMMAND ${CMAKE_COMMAND} -E tar xf "${PD_ZIP_FILE}"
+            WORKING_DIRECTORY ${PD_EXTRACT_TARGET_DIR} # Extracts into this directory
+            RESULT_VARIABLE extract_result
+            OUTPUT_VARIABLE extract_output # Capture output for debugging
+            ERROR_VARIABLE extract_error   # Capture error for debugging
+        )
+        if(NOT extract_result EQUAL 0)
+            message(FATAL_ERROR "Failed to extract Pure Data ZIP. Result: ${extract_result}\nOutput: ${extract_output}\nError: ${extract_error}")
+        else()
+            message(STATUS "Pure Data extracted successfully to ${PD_EXTRACT_TARGET_DIR}")
+        endif()
+    else()
+        message(STATUS "Pure Data already extracted in ${PD_EXPECTED_EXTRACTED_FOLDER}")
+    endif()
+
+    # Set PD_INCLUDE_DIR and PD_BIN_DIR for pd.cmake to use this version
+    # These paths point into the extracted "pd-${PD_VERSION}" folder
+    if(EXISTS "${PD_EXPECTED_EXTRACTED_FOLDER}/src" AND EXISTS "${PD_EXPECTED_EXTRACTED_FOLDER}/bin")
+        set(PD_ROOT_DIR "${PD_EXPECTED_EXTRACTED_FOLDER}" CACHE PATH "Root directory of manually provided PD SDK" FORCE)
+        set(PD_SOURCES_PATH "${PD_EXPECTED_EXTRACTED_FOLDER}/src" CACHE PATH "Path to PD sources (used by pd.cmake)" FORCE)
+        set(PD_INCLUDE_DIR "${PD_EXPECTED_EXTRACTED_FOLDER}/src" CACHE PATH "Path to PD include directory" FORCE)
+        set(PD_BIN_DIR "${PD_EXPECTED_EXTRACTED_FOLDER}/bin" CACHE PATH "Path to PD bin directory" FORCE)
+        set(PD_LIBRARY "${PD_EXPECTED_EXTRACTED_FOLDER}/bin/pd.lib" CACHE FILEPATH "Path to pd.lib" FORCE)
+
+        # Explicitly tell pd.cmake not to search system or download again
+        set(PD_USE_SYSTEM OFF CACHE BOOL "Do not use system-installed Pd" FORCE)
+        set(PD_DOWNLOAD OFF CACHE BOOL "Do not download Pd" FORCE)
+
+        message(STATUS "Using manually downloaded/extracted PD:")
+        message(STATUS "  PD_ROOT_DIR: ${PD_ROOT_DIR}")
+        message(STATUS "  PD_SOURCES_PATH: ${PD_SOURCES_PATH}")
+        message(STATUS "  PD_INCLUDE_DIR: ${PD_INCLUDE_DIR}")
+        message(STATUS "  PD_BIN_DIR: ${PD_BIN_DIR}")
+        message(STATUS "  PD_LIBRARY: ${PD_LIBRARY}")
+        message(STATUS "  PD_USE_SYSTEM: ${PD_USE_SYSTEM}")
+        message(STATUS "  PD_DOWNLOAD: ${PD_DOWNLOAD}")
+    else()
+        message(WARNING "Manually downloaded PD SDK not found at expected location: ${PD_EXPECTED_EXTRACTED_FOLDER}. pd.cmake might try to download it again or fail.")
+    endif()
+    # --- End of Manual PD Download and Extraction ---
 endif()
 
-# Apply the custom extension if defined by the logic above
-if(DEFINED PD_EXTENSION)
-    set_target_properties(rmsoverlap_tilde_cpp PROPERTIES SUFFIX ${PD_EXTENSION})
-    message(STATUS "Applied custom PD extension: ${PD_EXTENSION} for target rmsoverlap_tilde_cpp")
+# Set custom external suffixes for different platforms.
+# These will be used by pd_add_external if set before including pd.cmake.
+# This overrides pd.cmake's default suffixes if needed.
+if(WIN32)
+    set(PD_EXTERNAL_SUFFIX ".m_amd64" CACHE STRING "PD external suffix for Windows")
+elseif(APPLE)
+    # Using suffix from your previous configuration
+    set(PD_EXTERNAL_SUFFIX ".darwin-fat-32.so" CACHE STRING "PD external suffix for macOS")
+elseif(UNIX AND NOT APPLE) # Linux
+    if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
+        set(PD_EXTERNAL_SUFFIX ".l_amd64" CACHE STRING "PD external suffix for Linux x86_64")
+    else() # Assuming arm64 or other Linux architecture
+        set(PD_EXTERNAL_SUFFIX ".l_arm64" CACHE STRING "PD external suffix for Linux arm64")
+    endif()
+endif()
+
+if(DEFINED PD_EXTERNAL_SUFFIX)
+    message(STATUS "Using custom PD_EXTERNAL_SUFFIX: ${PD_EXTERNAL_SUFFIX}")
 else()
-    message(STATUS "Using default PD extension for target rmsoverlap_tilde_cpp (likely from pd.cmake)")
+    message(STATUS "Using pd.cmake default PD_EXTERNAL_SUFFIX for this platform.")
 endif()
 
-# Link against the shared core library
-# The target name for SharedCore comes from shared_core/CMakeLists.txt
-target_link_libraries(rmsoverlap_tilde_cpp PRIVATE SharedCore)
+# Set the path to the pd.cmake directory.
+# Assumes pd.cmake submodule is at medusa/thirdparty/pd.cmake,
+# and this CMakeLists.txt is in medusa/wrappers/pd/
 
-# Add include directory for the shared_core library
-# pd.cmake handles PD's own include directory.
-target_include_directories(rmsoverlap_tilde_cpp PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../shared_core/include # Adjusted path
+# Ensure PD_USE_SYSTEM and PD_DOWNLOAD are set to OFF if not on Windows,
+# to prevent pd.cmake from downloading if not desired (though our manual download is Windows-specific)
+if(NOT WIN32)
+    # For non-Windows, you might want to control this differently,
+    # but if manual setup is preferred everywhere, these would be OFF.
+    # For now, let's assume system PD is fine or handled by pd.cmake's defaults on other platforms.
+    # If you had manual setup for other platforms, you'd set these to OFF there too.
+endif()
+
+set(PDCMAKE_DIR ../../thirdparty/pd.cmake CACHE PATH "Path to pd.cmake directory")
+include(${PDCMAKE_DIR}/pd.cmake) # This was line 121 in your error log
+
+message(STATUS "DEBUG: PD_LIBRARY after include(pd.cmake) = '${PD_LIBRARY}'")
+message(STATUS "DEBUG: PD_INCLUDE_DIR after include(pd.cmake) = '${PD_INCLUDE_DIR}'")
+
+# --- Build External ---
+
+# Add the PD external source file.
+# pd_add_external handles PD includes, linking, and uses PD_EXTERNAL_SUFFIX for naming.
+# The first argument is the external's name as it should appear in PD (e.g., "rmsoverlap~").
+# TARGET specifies the CMake target name.
+pd_add_external(rmsoverlap~ src/rmsoverlap_pd.cpp
+    TARGET rmsoverlap_tilde_pd # Explicit CMake target name
 )
 
-# Optional: If you have help files or other data files associated with your external
-# pd_add_datafile(rmsoverlap_tilde_cpp help/rmsoverlap~-help.pd)
+# Explicitly link pd.lib if on Windows, to ensure it's correctly linked.
+# This is done after pd_add_external to make sure the target exists.
+if(WIN32 AND PD_LIBRARY AND TARGET rmsoverlap_tilde_pd)
+    message(STATUS "DEBUG: Explicitly linking target 'rmsoverlap_tilde_pd' with PD_LIBRARY: ${PD_LIBRARY}")
+    target_link_libraries(rmsoverlap_tilde_pd PRIVATE "${PD_LIBRARY}")
+else()
+    if(WIN32 AND NOT PD_LIBRARY)
+        message(WARNING "DEBUG: PD_LIBRARY is not set. Cannot explicitly link pd.lib.")
+    endif()
+endif()
+
+# --- Configure Output and Dependencies ---
+
+# Set the output directory for the compiled external.
+# This path is relative to this subproject's binary directory (e.g., build/wrappers/pd/).
+# Output will be in build/dist/pd_medusa/
+set_target_properties(rmsoverlap_tilde_pd PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+)
+
+# Link against the shared core library.
+# 'SharedCore' should be a target defined in shared_core/CMakeLists.txt.
+target_link_libraries(rmsoverlap_tilde_pd PRIVATE SharedCore)
+
+# Add include directory for the shared_core library.
+# pd.cmake handles PD's own include directories.
+target_include_directories(rmsoverlap_tilde_pd PRIVATE
+    "${CMAKE_CURRENT_LIST_DIR}/../../../shared_core/include" # Path relative to this CMakeLists.txt
+)
 
 # --- Copy Help Files ---
-set(HELP_FILES_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/help")
+set(HELP_FILES_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/help")
 
 if(EXISTS "${HELP_FILES_SOURCE_DIR}" AND IS_DIRECTORY "${HELP_FILES_SOURCE_DIR}")
     add_custom_command(
-        TARGET rmsoverlap_tilde_cpp POST_BUILD
+        TARGET rmsoverlap_tilde_pd POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${HELP_FILES_SOURCE_DIR}"
-        "$<TARGET_FILE_DIR:rmsoverlap_tilde_cpp>" # This will now be dist/pd_medusa
-        COMMENT "Copying help files to dist/pd_medusa directory"
+        "$<TARGET_FILE_DIR:rmsoverlap_tilde_pd>" # Copies to the external's output directory
+        COMMENT "Copying help files to output directory"
         VERBATIM
     )
 else()
-    message(WARNING "Help directory not found: ${HELP_FILES_SOURCE_DIR}")
+    message(WARNING "Help directory not found, not copying help files: ${HELP_FILES_SOURCE_DIR}")
 endif()
-# pd.cmake handles the installation rules if PD_INSTALL_LIBS is ON (default)
-# The build directory layout is now customized above.
+
+# Note: pd.cmake typically handles installation rules if its variable PD_INSTALL_LIBS is ON (default).
+# The LIBRARY_OUTPUT_DIRECTORY setting above customizes the build tree location for development.
