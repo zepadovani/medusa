@@ -1,9 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 project(rmsoverlap_pd_wrapper CXX)
 
-
-set(PD_DIST_DIR "pd-objects" CACHE STRING "Directory for PD external distribution")
-
 # --- pd.cmake Configuration ---
 
 # Specify PD version, particularly for Windows, to guide pd.cmake's download logic.
@@ -130,63 +127,67 @@ include(${PDCMAKE_DIR}/pd.cmake) # This was line 121 in your error log
 message(STATUS "DEBUG: PD_LIBRARY after include(pd.cmake) = '${PD_LIBRARY}'")
 message(STATUS "DEBUG: PD_INCLUDE_DIR after include(pd.cmake) = '${PD_INCLUDE_DIR}'")
 
-# --- Build External ---
+# --- Glob for Source Files ---
+file(GLOB PD_EXTERNAL_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+message(STATUS "Found PD external sources: ${PD_EXTERNAL_SOURCES}")
 
-# Add the PD external source file.
-# pd_add_external handles PD includes, linking, and uses PD_EXTERNAL_SUFFIX for naming.
-# The first argument is the external's name as it should appear in PD (e.g., "rmsoverlap~").
-# TARGET specifies the CMake target name.
-pd_add_external(rmsoverlap~ src/rmsoverlap_pd.cpp
-    TARGET rmsoverlap_tilde_pd # Explicit CMake target name
-)
+# --- Loop Through Sources and Build Each External ---
+foreach(SOURCE_FILE ${PD_EXTERNAL_SOURCES})
+    get_filename_component(PD_EXT_FILENAME ${SOURCE_FILE} NAME) # e.g., rmsoverlap~.cpp
+    string(REGEX REPLACE "\\.cpp$" "" PD_EXT_NAME ${PD_EXT_FILENAME}) # e.g., rmsoverlap~ (this is the name PD uses)
+    
+    # Create a CMake-safe target name
+    string(REPLACE "~" "_tilde" CMAKE_TARGET_NAME_BASE ${PD_EXT_NAME})
+    set(CMAKE_TARGET_NAME "pd_${CMAKE_TARGET_NAME_BASE}") # e.g., pd_rmsoverlap_tilde to ensure uniqueness
 
-# --- Configure Output and Dependencies ---
+    message(STATUS "Processing PD external: ${PD_EXT_NAME} (Source: ${SOURCE_FILE}, CMake Target: ${CMAKE_TARGET_NAME})")
 
-# Set the output directory and suffix for the compiled external.
-if(TARGET rmsoverlap_tilde_pd)
-    if(DEFINED PD_EXTERNAL_SUFFIX)
-        message(STATUS "Asserting SUFFIX for rmsoverlap_tilde_pd to ${PD_EXTERNAL_SUFFIX}")
-        set_target_properties(rmsoverlap_tilde_pd PROPERTIES
-            SUFFIX "${PD_EXTERNAL_SUFFIX}"
-            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/${PD_DIST_DIR}"
-            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/${PD_DIST_DIR}"
-        )
-    else()
-        # Fallback if PD_EXTERNAL_SUFFIX is not defined for some reason
-        message(STATUS "PD_EXTERNAL_SUFFIX not defined. Setting default output directories for rmsoverlap_tilde_pd.")
-        set_target_properties(rmsoverlap_tilde_pd PROPERTIES
-            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/${PD_DIST_DIR}"
-            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/${PD_DIST_DIR}"
-        )
-    endif()
-else()
-    message(WARNING "Target rmsoverlap_tilde_pd does not exist. Cannot set properties.")
-endif()
+    # Add the external using the PD name and the CMake target name
+    # This assumes your pd.cmake supports the TARGET keyword.
+    pd_add_external(${PD_EXT_NAME} ${SOURCE_FILE} TARGET ${CMAKE_TARGET_NAME})
 
-# Link against the shared core library.
-target_link_libraries(rmsoverlap_tilde_pd PRIVATE SharedCore)
-
-# Add include directory for the shared_core library.
-# pd.cmake handles PD's own include directories.
-target_include_directories(rmsoverlap_tilde_pd PRIVATE
-    "${CMAKE_CURRENT_LIST_DIR}/../../../shared_core/include" # Path relative to this CMakeLists.txt
-)
-
-# --- Copy Help Files ---
-set(HELP_FILES_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/help")
-
-if(EXISTS "${HELP_FILES_SOURCE_DIR}" AND IS_DIRECTORY "${HELP_FILES_SOURCE_DIR}")
-    add_custom_command(
-        TARGET rmsoverlap_tilde_pd POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${HELP_FILES_SOURCE_DIR}"
-        "$<TARGET_FILE_DIR:rmsoverlap_tilde_pd>" # Copies to the external's output directory
-        COMMENT "Copying help files to output directory"
-        VERBATIM
+    # Set the output name for the target to ensure correct filename (with ~)
+    set_target_properties(${CMAKE_TARGET_NAME} PROPERTIES 
+        OUTPUT_NAME ${PD_EXT_NAME}
     )
-else()
-    message(WARNING "Help directory not found, not copying help files: ${HELP_FILES_SOURCE_DIR}")
-endif()
+
+    # Add include directories for the shared core
+    target_include_directories(${CMAKE_TARGET_NAME} PRIVATE
+        "${CMAKE_CURRENT_LIST_DIR}/../../../shared_core/include"
+    )
+
+    # Link against the shared core library
+    if(TARGET SharedCore)
+        target_link_libraries(${CMAKE_TARGET_NAME} PRIVATE SharedCore)
+    else()
+        message(WARNING "Target SharedCore does not exist. Cannot link ${CMAKE_TARGET_NAME}.")
+    endif()
+
+    # Set output directories
+    # pd.cmake should use PD_EXTERNAL_SUFFIX for the extension.
+    # OUTPUT_NAME property (set above) ensures the base name is correct.
+    set_target_properties(${CMAKE_TARGET_NAME} PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/dist/${PD_DIST_DIR}"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/dist/${PD_DIST_DIR}"
+    )
+    
+    # --- Help File Installation ---
+    set(HELP_FILE_BASENAME "${PD_EXT_NAME}-help.pd")
+    set(HELP_FILE_SOURCE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/help/${HELP_FILE_BASENAME}")
+    set(HELP_FILE_DEST_DIR "$<TARGET_FILE_DIR:${CMAKE_TARGET_NAME}>") # Destination is where the .pd_linux/.dll is
+
+    if(EXISTS "${HELP_FILE_SOURCE_PATH}")
+        add_custom_command(
+            TARGET ${CMAKE_TARGET_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy
+                    "${HELP_FILE_SOURCE_PATH}"
+                    "${HELP_FILE_DEST_DIR}/${HELP_FILE_BASENAME}"
+            COMMENT "Copying help file ${HELP_FILE_BASENAME} for ${PD_EXT_NAME} to ${HELP_FILE_DEST_DIR}"
+        )
+        message(STATUS "Configured help file copy for ${PD_EXT_NAME}: ${HELP_FILE_SOURCE_PATH} -> ${HELP_FILE_DEST_DIR}/${HELP_FILE_BASENAME}")
+    else()
+        message(WARNING "Help file not found for ${PD_EXT_NAME}: ${HELP_FILE_SOURCE_PATH}")
+    endif()
+endforeach()
 
 # Note: pd.cmake typically handles installation rules if its variable PD_INSTALL_LIBS is ON (default).
-# The LIBRARY_OUTPUT_DIRECTORY setting above customizes the build tree location for development.
