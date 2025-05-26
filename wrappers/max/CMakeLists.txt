@@ -173,7 +173,22 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
             target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "${JIT_LIBRARY_PATH}")
         endif()
     elseif(APPLE)
-        target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE "-framework CoreFoundation -framework CoreServices")
+        # Add framework search paths for local max-sdk-base
+        target_link_options(${CURRENT_MAX_TARGET} PRIVATE 
+            "-F${MAX_SDK_PATH}/c74support/max-includes"
+            "-F${MAX_SDK_PATH}/c74support/msp-includes"
+            "-F${MAX_SDK_PATH}/c74support/jit-includes"
+        )
+        
+        # Link against Max frameworks and system frameworks
+        target_link_libraries(${CURRENT_MAX_TARGET} PRIVATE 
+            "-framework MaxAPI"
+            "-framework MaxAudioAPI"
+            "-framework CoreFoundation" 
+            "-framework CoreServices"
+            "-framework CoreAudio"
+            "-framework AudioUnit"
+        )
     endif()
 
     # Manually apply naming convention and properties similar to max-posttarget.cmake
