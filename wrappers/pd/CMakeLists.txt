@@ -139,22 +139,25 @@ pd_add_external(rmsoverlap~ src/rmsoverlap_pd.cpp
 
 # --- Configure Output and Dependencies ---
 
-# Set the output directory for the compiled external.
-# pd.cmake might also set this, but we can try to enforce our dist structure.
-# The suffix might also be managed by pd_add_external.
-# Let's try to re-set the suffix here if pd.cmake is not respecting PD_EXTERNAL_SUFFIX.
-if(WIN32 AND DEFINED PD_EXTERNAL_SUFFIX AND TARGET rmsoverlap_tilde_pd)
-    message(STATUS "Re-asserting SUFFIX for rmsoverlap_tilde_pd to ${PD_EXTERNAL_SUFFIX}")
-    set_target_properties(rmsoverlap_tilde_pd PROPERTIES
-        SUFFIX "${PD_EXTERNAL_SUFFIX}"
-        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
-        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
-    )
+# Set the output directory and suffix for the compiled external.
+if(TARGET rmsoverlap_tilde_pd)
+    if(DEFINED PD_EXTERNAL_SUFFIX)
+        message(STATUS "Asserting SUFFIX for rmsoverlap_tilde_pd to ${PD_EXTERNAL_SUFFIX}")
+        set_target_properties(rmsoverlap_tilde_pd PROPERTIES
+            SUFFIX "${PD_EXTERNAL_SUFFIX}"
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+        )
+    else()
+        # Fallback if PD_EXTERNAL_SUFFIX is not defined for some reason
+        message(STATUS "PD_EXTERNAL_SUFFIX not defined. Setting default output directories for rmsoverlap_tilde_pd.")
+        set_target_properties(rmsoverlap_tilde_pd PROPERTIES
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
+        )
+    endif()
 else()
-    set_target_properties(rmsoverlap_tilde_pd PROPERTIES
-        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
-        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../../dist/pd_medusa"
-    )
+    message(WARNING "Target rmsoverlap_tilde_pd does not exist. Cannot set properties.")
 endif()
 
 # Link against the shared core library.
