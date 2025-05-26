@@ -1,0 +1,24 @@
+{
+	"author" : "authorname",
+	"description" : "Max package description",
+	"homepatcher" : "mainpatch.maxpat",
+	"max_version_min" : "8.0",
+	"name" : "medusa",
+	"os" : {
+		"macintosh" : {
+			"platform" : [ "aarch64", "x64" ],
+			"min_version" : "10.9.x"
+		},
+		"windows" : {
+			"platform" : [ "x64" ],
+			"min_version" : "10"
+		}
+	},
+	"package_extra" : {
+		"reverse_domain" : "org.name",
+		"copyright" : "Copyright "
+	},
+	"tags" : [ "DSP", "multi-OS" ],
+	"version" : "versnumber_and_sha",
+	"website" : "https://name.org"
+}
