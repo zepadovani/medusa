@@ -49,21 +49,6 @@ set_target_properties(medusa_audio_tools_cpp PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${PYTHON_MODULE_BUILD_DIR}"
 )
 
-# --- Post-build command to copy the module to the source tree for easier local testing ---
-# Destination directory in the source tree: wrappers/python/python/medusa_audio_tools/
-set(PYTHON_MODULE_SOURCE_TEST_PACKAGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/python/medusa_audio_tools")
-
-# Ensure the target package directory in the source tree exists (user should have created __init__.py here)
-file(MAKE_DIRECTORY ${PYTHON_MODULE_SOURCE_TEST_PACKAGE_DIR})
-
-add_custom_command(
-    TARGET medusa_audio_tools_cpp POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different # Only copy if changed
-        $<TARGET_FILE:medusa_audio_tools_cpp>
-        "${PYTHON_MODULE_SOURCE_TEST_PACKAGE_DIR}/$<TARGET_FILE_NAME:medusa_audio_tools_cpp>"
-    COMMENT "Copying Python module to ${PYTHON_MODULE_SOURCE_TEST_PACKAGE_DIR} for local testing"
-)
-
 # Link against SharedCore
 if(TARGET SharedCore)
     target_link_libraries(medusa_audio_tools_cpp PRIVATE SharedCore)
@@ -71,4 +56,4 @@ else()
     message(WARNING "Target SharedCore does not exist. Cannot link medusa_audio_tools_cpp.")
 endif()
 
-message(STATUS "Python wrapper medusa_audio_tools_cpp configuration complete. Module will be built to ${PYTHON_MODULE_BUILD_DIR} and copied to ${PYTHON_MODULE_SOURCE_TEST_PACKAGE_DIR} for local testing.")
+message(STATUS "Python wrapper medusa_audio_tools_cpp configuration complete. Module will be built to ${PYTHON_MODULE_BUILD_DIR}.")
