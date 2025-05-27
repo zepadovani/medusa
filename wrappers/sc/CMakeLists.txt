@@ -178,7 +178,15 @@ foreach(SOURCE_FILE ${SC_UGEN_SOURCES})
             LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
             RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
         )
-    else()
+    elseif(APPLE)
+        set_target_properties(${CMAKE_TARGET_NAME_SCSYNTH} PROPERTIES
+            PREFIX ""
+            SUFFIX ".scx" # Use .scx for macOS as well
+            OUTPUT_NAME "${UGEN_FILENAME}" # Output name without _scsynth suffix
+            LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+        )
+    else() # Linux and other UNIX
         set_target_properties(${CMAKE_TARGET_NAME_SCSYNTH} PROPERTIES
             OUTPUT_NAME "${UGEN_FILENAME}_scsynth" # e.g., RMSoverlap_scsynth
             LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
@@ -206,7 +214,15 @@ foreach(SOURCE_FILE ${SC_UGEN_SOURCES})
                 LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
                 RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
             )
-        else()
+        elseif(APPLE)
+            set_target_properties(${CMAKE_TARGET_NAME_SUPERNOVA} PROPERTIES
+                PREFIX ""
+                SUFFIX ".scx" # Use .scx for macOS as well
+                OUTPUT_NAME "${UGEN_FILENAME}_supernova"
+                LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+                RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+            )
+        else() # Linux and other UNIX
             set_target_properties(${CMAKE_TARGET_NAME_SUPERNOVA} PROPERTIES
                 OUTPUT_NAME "${UGEN_FILENAME}_supernova" # e.g., RMSoverlap_supernova
                 LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
