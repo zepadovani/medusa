@@ -55,6 +55,8 @@ public:
     // Getter methods (optional, for debugging or PD messages)
     int getWindowSize() const { return windowSize_; }
     int getHopSize() const { return hopSize_; }
+    int getBlockSize() const { return internalBlockSize_; }
+    int getNumFramesProducedInLastCall() const { return framesProducedInLastCall_; }
     int getNumOverlaps() const { return numOverlaps_; }
     const std::vector<float>& getWindowFunction() const { return window_; }
     const std::vector<float>& getWindowOverlapSum() const { return windowOverlapSum_; } // Added getter
@@ -82,6 +84,7 @@ private:
     NormalizationType normalizationType_;
     float fixedNormalizationMultiplier_;
     int internalBlockSize_; // Expected block size from environment (e.g., PD)
+    int framesProducedInLastCall_; // To store the number of frames output by the last process() call
 
     // Buffers
     std::vector<float> circularBuffer_;

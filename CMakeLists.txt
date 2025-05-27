@@ -8,6 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 option(BUILD_PD_INTEGRATION "Build the Pure Data integration" ON)
 option(BUILD_MAX_INTEGRATION "Build the Max/MSP integration" OFF)
 option(BUILD_SC_INTEGRATION "Build the SuperCollider integration" ON)
+option(BUILD_PYTHON_INTEGRATION "Build the Python integration" ON)
 
 add_subdirectory(shared_core)
 
@@ -21,6 +22,10 @@ endif()
 
 if(BUILD_SC_INTEGRATION)
     add_subdirectory(wrappers/sc)
+endif()
+
+if(BUILD_PYTHON_INTEGRATION)
+    add_subdirectory(wrappers/python)
 endif()
 
 # TODO: Add other integrations (SuperCollider, Python) when ready

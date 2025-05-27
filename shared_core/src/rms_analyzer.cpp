@@ -32,7 +32,8 @@ RMSAnalyzer::RMSAnalyzer(
       internalBlockSize_(initialBlockSize),
       circularBufferWriteIndex_(0),
       samplesSinceLastOutput_(0), // Initialize to 0
-      layerCountForInitialNorm_(0)
+      layerCountForInitialNorm_(0),
+      framesProducedInLastCall_(0) // Initialize to 0
 {
     // Initial validation and setup
     setBlockSize(initialBlockSize); // Ensure internalBlockSize_ is at least a minimum (e.g., 1)
@@ -64,6 +65,7 @@ void RMSAnalyzer::reinitialize() {
     circularBufferWriteIndex_ = 0;
     samplesSinceLastOutput_ = 0; // Reset here as well
     layerCountForInitialNorm_ = 0;
+    framesProducedInLastCall_ = 0; // Reset here as well
     if (!layerRMSValues_.empty()) {
         std::fill(layerRMSValues_.begin(), layerRMSValues_.end(), 0.0f);
     }
@@ -191,12 +193,16 @@ bool RMSAnalyzer::process(const float* input, float* output, int inputBlockSize)
     if (inputBlockSize != internalBlockSize_) {
         RMS_POST("RMSAnalyzer::process: Warning - inputBlockSize %d differs from internalBlockSize_ %d. Reconfiguring...", inputBlockSize, internalBlockSize_);
         setBlockSize(inputBlockSize); // This will call reinitialize, resetting states
+        framesProducedInLastCall_ = 0; // Reset on reconfigure
     }
     if (windowSize_ == 0 || hopSize_ == 0 || numOverlaps_ == 0) { // Should not happen due to setters
         RMS_POST("RMSAnalyzer::process: Invalid configuration (window/hop/overlaps is zero).");
         std::fill(output, output + inputBlockSize, 0.0f);
+        framesProducedInLastCall_ = 0;
         return false;
     }
+
+    framesProducedInLastCall_ = 0; // Initialize for this call
 
     int synthesisFrameStartInCircular = circularBufferWriteIndex_;
 
@@ -282,6 +288,7 @@ bool RMSAnalyzer::process(const float* input, float* output, int inputBlockSize)
             normFactorToApply *= static_cast<float>(layerCountForInitialNorm_) / static_cast<float>(numOverlaps_);
         }
         output[i] = sumBuffer_[i] * normFactorToApply;
+        framesProducedInLastCall_++; // Increment for each output sample produced
     }
     return true; 
 }
