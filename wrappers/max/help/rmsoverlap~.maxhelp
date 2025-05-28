@@ -75,8 +75,18 @@
 					"numinlets" : 1,
 					"numoutlets" : 2,
 					"outlettype" : [ "signal", "list" ],
-					"patching_rect" : [ 342.0, 240.0, 128.0, 22.0 ],
-					"text" : "rmsoverlap~ 1024 512"
+					"patching_rect" : [ 342.0, 240.0, 240.0, 22.0 ],
+					"saved_object_attributes" : 					{
+						"hopsize" : 512,
+						"normfixedval" : 0.0,
+						"normtype" : "win_rms",
+						"winalign" : "left",
+						"winsize" : 1024,
+						"wintype" : "rectangular",
+						"zeropad" : 0.0
+					}
+,
+					"text" : "rmsoverlap~ @winsize 1024 @hopsize 512"
 				}
 
 			}
@@ -110,7 +120,7 @@
 
 			}
  ],
-		"originid" : "pat-5",
+		"originid" : "pat-6",
 		"dependency_cache" : [ 			{
 				"name" : "rmsoverlap~.mxe64",
 				"type" : "mx64"

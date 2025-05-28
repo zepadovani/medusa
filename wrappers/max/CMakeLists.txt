@@ -234,7 +234,7 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
     set(MAX_HELP_FILE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/help/${RAW_BASENAME}.maxhelp")
     if(EXISTS "${MAX_HELP_FILE_PATH}")
         # 1. Copy to build directory for immediate availability after build
-        set(LOCAL_HELP_DEST_DIR "${OUT_DIST_DIR}/max/help")
+        set(LOCAL_HELP_DEST_DIR "${OUT_DIST_DIR}/help")
         file(MAKE_DIRECTORY ${LOCAL_HELP_DEST_DIR}) # Ensure the directory exists
         file(COPY "${MAX_HELP_FILE_PATH}" DESTINATION ${LOCAL_HELP_DEST_DIR})
         message(STATUS "Copied help file for ${RAW_BASENAME} to ${LOCAL_HELP_DEST_DIR}")
