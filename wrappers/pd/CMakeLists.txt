@@ -130,7 +130,13 @@ message(STATUS "DEBUG: PD_INCLUDE_DIR after include(pd.cmake) = '${PD_INCLUDE_DI
 
 # --- Glob for Source Files ---
 file(GLOB PD_EXTERNAL_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+# Define the path to the pd_arg_parser utility
+set(PD_ARG_PARSER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/utils/src/pd_arg_parser.cpp")
+set(PD_ARG_PARSER_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/utils/include")
+
 message(STATUS "Found PD external sources: ${PD_EXTERNAL_SOURCES}")
+message(STATUS "PD Arg Parser source: ${PD_ARG_PARSER_SRC}")
+message(STATUS "PD Arg Parser include dir: ${PD_ARG_PARSER_INCLUDE_DIR}")
 
 # --- Loop Through Sources and Build Each External ---
 foreach(SOURCE_FILE ${PD_EXTERNAL_SOURCES})
@@ -147,14 +153,18 @@ foreach(SOURCE_FILE ${PD_EXTERNAL_SOURCES})
     # This assumes your pd.cmake supports the TARGET keyword.
     pd_add_external(${PD_EXT_NAME} ${SOURCE_FILE} TARGET ${CMAKE_TARGET_NAME})
 
+    # Explicitly add the pd_arg_parser.cpp to the target sources
+    target_sources(${CMAKE_TARGET_NAME} PRIVATE ${PD_ARG_PARSER_SRC})
+
     # Set the output name for the target to ensure correct filename (with ~)
     set_target_properties(${CMAKE_TARGET_NAME} PROPERTIES 
         OUTPUT_NAME ${PD_EXT_NAME}
     )
 
-    # Add include directories for the shared core
+    # Add include directories for the shared core and the pd_arg_parser utility
     target_include_directories(${CMAKE_TARGET_NAME} PRIVATE
         "${CMAKE_CURRENT_LIST_DIR}/../../../shared_core/include"
+        ${PD_ARG_PARSER_INCLUDE_DIR}
     )
 
     # Link against the shared core library

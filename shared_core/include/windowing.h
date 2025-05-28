@@ -48,6 +48,10 @@ void generateWindow(
 Type stringToWindowType(const std::string& strType);
 Alignment stringToWindowAlignment(const std::string& strAlign);
 
+// Helper functions for enum to string conversion (for dumping parameters)
+std::string toString(Type type);
+std::string toString(Alignment alignment);
+
 // Basic logging/post mimic - can be expanded or made more sophisticated
 #ifdef DEBUG_WINDOWING
 #include <cstdio> // For fprintf, stderr

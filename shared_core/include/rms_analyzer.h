@@ -64,6 +64,10 @@ public:
     Windowing::Type getWindowType() const { return windowType_; } // Getter for window type
     Windowing::Alignment getWindowAlignment() const { return windowAlignment_; } // Getter for window alignment
     int getZeroPaddingSamples() const { return zeroPaddingSamples_; } // Getter for zero padding samples
+    NormalizationType getNormalizationType() const { return normalizationType_; } // Getter for normalization type
+
+    // Helper function for enum to string conversion (for dumping parameters)
+    static std::string toString(NormalizationType type);
 
 private:
     // friend class RMSAnalyzerTester; // For allowing a test class to access private members

@@ -112,4 +112,25 @@ void generateWindow(
     WINDOWING_POST("Window generated. Type: %d, Size: %d, ZP: %d, Align: %d", static_cast<int>(type), windowSize, zeroPaddingSamples, static_cast<int>(alignment));
 }
 
+std::string toString(Type type) {
+    switch (type) {
+        case Type::RECTANGULAR: return "rectangular";
+        case Type::HANNING:     return "hanning";
+        case Type::TRIANGULAR:  return "triangular";
+        case Type::HAMMING:     return "hamming";
+        case Type::BLACKMAN:    return "blackman";
+        case Type::COSINE:      return "cosine";
+        default:                return "unknown_window_type";
+    }
+}
+
+std::string toString(Alignment alignment) {
+    switch (alignment) {
+        case Alignment::LEFT:   return "left";
+        case Alignment::CENTER: return "center";
+        case Alignment::RIGHT:  return "right";
+        default:                return "unknown_alignment";
+    }
+}
+
 } // namespace Windowing

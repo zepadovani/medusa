@@ -369,3 +369,15 @@ void RMSAnalyzer::setBlockSize(int newBlockSize) {
     RMS_POST("RMSAnalyzer: Block size set to %d", internalBlockSize_);
     reinitialize();
 }
+
+std::string RMSAnalyzer::toString(NormalizationType type) {
+    switch (type) {
+        case NormalizationType::WINDOW_OVERLAP_RMS:  return "win_rms";
+        case NormalizationType::WINDOW_OVERLAP_MEAN: return "win_mean";
+        case NormalizationType::WINDOW_OVERLAP_VALS: return "win_vals";
+        case NormalizationType::OVERLAP_INVERSE:     return "overlap_inverse";
+        case NormalizationType::FIXED_MULTIPLIER:    return "fixed";
+        case NormalizationType::NONE:                return "none";
+        default:                                     return "unknown_norm_type";
+    }
+}
