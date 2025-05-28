@@ -22,7 +22,7 @@ else()
         message(WARNING "find_package(SuperCollider) reported success but SuperCollider_INCLUDE_DIRS is not set. Treating as not found.")
         set(SuperCollider_FOUND FALSE)
     endif()
-    message(STATUS "SuperCollider SDK not found via find_package or SuperCollider_INCLUDE_DIRS was not set. Checking ENV{SC_PATH} and cached SC_PATH_CONFIG.")
+    message(STATUS "SuperCollider SDK not found via find_package or SuperCollider_INCLUDE_DIRS was not set. Checking ENV{SC_PATH}, system/cached paths, and potentially Git clone.")
     
     # 2. Try ENV{SC_PATH}
     set(SC_PATH_FROM_ENV "$ENV{SC_PATH}")
@@ -40,38 +40,94 @@ else()
         endif()
     endif()
 
-    # 3. Try CMake cache variable SC_PATH_CONFIG (if still not found)
+    # 3. Try CMake cache variable SC_PATH_CONFIG (or system defaults for Linux)
     if(NOT SuperCollider_FOUND)
-        set(SC_PATH_CONFIG "/usr/include/SuperCollider" CACHE PATH "Path to SuperCollider base include directory (e.g., /usr/include/SuperCollider, or a path that has 'plugin_interface' and 'common' subdirectories).")
-        message(STATUS "Using cached SC_PATH_CONFIG: ${SC_PATH_CONFIG}")
-
-        # Attempt 1: SC_PATH_CONFIG has 'plugin_interface' and 'common' as direct subdirs
-        set(TRY_SC_PLUGIN_DIR_CACHE1 "${SC_PATH_CONFIG}/plugin_interface")
-        set(TRY_SC_COMMON_DIR_CACHE1 "${SC_PATH_CONFIG}/common")
-
-        # Attempt 2: SC_PATH_CONFIG has 'SuperCollider/plugin_interface' and 'SuperCollider/common' as subdirs (e.g. SC_PATH_CONFIG is /usr/include)
-        set(TRY_SC_PLUGIN_DIR_CACHE2 "${SC_PATH_CONFIG}/SuperCollider/plugin_interface")
-        set(TRY_SC_COMMON_DIR_CACHE2 "${SC_PATH_CONFIG}/SuperCollider/common")
-        
-        if(EXISTS "${TRY_SC_PLUGIN_DIR_CACHE1}/SC_PlugIn.h" AND EXISTS "${TRY_SC_COMMON_DIR_CACHE1}/SC_Types.h")
-            message(STATUS "Found SuperCollider headers via cached SC_PATH_CONFIG: ${TRY_SC_PLUGIN_DIR_CACHE1} and ${TRY_SC_COMMON_DIR_CACHE1}")
-            set(SC_INCLUDE_DIRS_FINAL "${TRY_SC_PLUGIN_DIR_CACHE1}" "${TRY_SC_COMMON_DIR_CACHE1}")
-            set(SuperCollider_FOUND TRUE)
-        elseif(EXISTS "${TRY_SC_PLUGIN_DIR_CACHE2}/SC_PlugIn.h" AND EXISTS "${TRY_SC_COMMON_DIR_CACHE2}/SC_Types.h")
-            message(STATUS "Found SuperCollider headers via cached SC_PATH_CONFIG in SuperCollider subdir: ${TRY_SC_PLUGIN_DIR_CACHE2} and ${TRY_SC_COMMON_DIR_CACHE2}")
-            set(SC_INCLUDE_DIRS_FINAL "${TRY_SC_PLUGIN_DIR_CACHE2}" "${TRY_SC_COMMON_DIR_CACHE2}")
-            set(SuperCollider_FOUND TRUE)
+        if(UNIX AND NOT APPLE)
+            set(SC_PATH_CONFIG_DEFAULT_VALUE "/usr/include/SuperCollider")
         else()
-            message(WARNING "SC_PATH_CONFIG (${SC_PATH_CONFIG}) provided, but SC_PlugIn.h or SC_Types.h not found in expected subdirectories (e.g., plugin_interface & common, or SuperCollider/plugin_interface & SuperCollider/common).")
+            set(SC_PATH_CONFIG_DEFAULT_VALUE "") 
+        endif()
+        
+        set(SC_PATH_CONFIG "${SC_PATH_CONFIG_DEFAULT_VALUE}" CACHE PATH "Path to SuperCollider base include directory (e.g., /usr/include/SuperCollider, or a path that has 'plugin_interface' and 'common' subdirectories).")
+        
+        if(NOT SC_PATH_CONFIG STREQUAL "") 
+            message(STATUS "Using SC_PATH_CONFIG (cached or default): ${SC_PATH_CONFIG} to find SuperCollider headers.")
+
+            set(TRY_SC_PLUGIN_DIR_CACHE1 "${SC_PATH_CONFIG}/plugin_interface")
+            set(TRY_SC_COMMON_DIR_CACHE1 "${SC_PATH_CONFIG}/common")
+            set(TRY_SC_PLUGIN_DIR_CACHE2 "${SC_PATH_CONFIG}/SuperCollider/plugin_interface")
+            set(TRY_SC_COMMON_DIR_CACHE2 "${SC_PATH_CONFIG}/SuperCollider/common")
+            
+            if(EXISTS "${TRY_SC_PLUGIN_DIR_CACHE1}/SC_PlugIn.h" AND EXISTS "${TRY_SC_COMMON_DIR_CACHE1}/SC_Types.h")
+                message(STATUS "Found SuperCollider headers via SC_PATH_CONFIG: ${TRY_SC_PLUGIN_DIR_CACHE1} and ${TRY_SC_COMMON_DIR_CACHE1}")
+                set(SC_INCLUDE_DIRS_FINAL "${TRY_SC_PLUGIN_DIR_CACHE1}" "${TRY_SC_COMMON_DIR_CACHE1}")
+                set(SuperCollider_FOUND TRUE)
+            elseif(EXISTS "${TRY_SC_PLUGIN_DIR_CACHE2}/SC_PlugIn.h" AND EXISTS "${TRY_SC_COMMON_DIR_CACHE2}/SC_Types.h")
+                message(STATUS "Found SuperCollider headers via SC_PATH_CONFIG in SuperCollider subdir: ${TRY_SC_PLUGIN_DIR_CACHE2} and ${TRY_SC_COMMON_DIR_CACHE2}")
+                set(SC_INCLUDE_DIRS_FINAL "${TRY_SC_PLUGIN_DIR_CACHE2}" "${TRY_SC_COMMON_DIR_CACHE2}")
+                set(SuperCollider_FOUND TRUE)
+            else()
+                message(WARNING "SC_PATH_CONFIG (${SC_PATH_CONFIG}) provided, but SC_PlugIn.h or SC_Types.h not found in expected subdirectories.")
+            endif()
+        else()
+            message(STATUS "SC_PATH_CONFIG is empty (e.g. on Win/Mac with no cache set). Skipping check via SC_PATH_CONFIG.")
         endif()
     endif()
+
+    # 4. Try Git clone as a fallback if still not found (now applies to all platforms)
+    if(NOT SuperCollider_FOUND)
+        message(STATUS "SuperCollider SDK not found by find_package, ENV{SC_PATH}, or SC_PATH_CONFIG. Attempting Git clone for ${CMAKE_SYSTEM_NAME}.")
+        set(SC_CLONE_PARENT_DIR "${CMAKE_BINARY_DIR}/sc_sdk")
+        file(MAKE_DIRECTORY ${SC_CLONE_PARENT_DIR}) 
+        set(SC_CLONE_DIR "${SC_CLONE_PARENT_DIR}/supercollider")
+        set(SC_GIT_URL "https://github.com/supercollider/supercollider.git")
+        set(SC_EXPECTED_PLUGIN_HEADER "${SC_CLONE_DIR}/include/plugin_interface/SC_PlugIn.h")
+        set(SC_EXPECTED_COMMON_HEADER "${SC_CLONE_DIR}/include/common/SC_Types.h")
+
+        if(EXISTS "${SC_EXPECTED_PLUGIN_HEADER}" AND EXISTS "${SC_EXPECTED_COMMON_HEADER}")
+            message(STATUS "Found existing valid SuperCollider clone at ${SC_CLONE_DIR}.")
+            set(SC_INCLUDE_DIRS_FINAL "${SC_CLONE_DIR}/include/plugin_interface" "${SC_CLONE_DIR}/include/common")
+            set(SuperCollider_FOUND TRUE)
+        else()
+            message(STATUS "Attempting to clone SuperCollider from ${SC_GIT_URL} into ${SC_CLONE_DIR}")
+            if(EXISTS "${SC_CLONE_DIR}") 
+                message(STATUS "Removing existing incomplete SuperCollider clone at ${SC_CLONE_DIR}")
+                file(REMOVE_RECURSE "${SC_CLONE_DIR}")
+            endif()
+            
+            find_package(Git QUIET)
+            if(GIT_FOUND)
+                execute_process(
+                    COMMAND ${GIT_EXECUTABLE} clone --depth 1 ${SC_GIT_URL} "${SC_CLONE_DIR}"
+                    RESULT_VARIABLE git_clone_result
+                    OUTPUT_VARIABLE git_clone_output
+                    ERROR_VARIABLE git_clone_error
+                )
+                if(NOT git_clone_result EQUAL 0)
+                    message(WARNING "Failed to clone SuperCollider repository. Git command: ${GIT_EXECUTABLE} clone --depth 1 ${SC_GIT_URL} \\\"${SC_CLONE_DIR}\\\". Error: ${git_clone_error} Output: ${git_clone_output}")
+                else()
+                    message(STATUS "SuperCollider cloned successfully to ${SC_CLONE_DIR}")
+                    if(EXISTS "${SC_EXPECTED_PLUGIN_HEADER}" AND EXISTS "${SC_EXPECTED_COMMON_HEADER}")
+                        message(STATUS "Found SuperCollider headers in cloned repository.")
+                        set(SC_INCLUDE_DIRS_FINAL "${SC_CLONE_DIR}/include/plugin_interface" "${SC_CLONE_DIR}/include/common")
+                        set(SuperCollider_FOUND TRUE)
+                    else()
+                        message(WARNING "Cloned SuperCollider, but headers not found at expected paths: ${SC_EXPECTED_PLUGIN_HEADER}, ${SC_EXPECTED_COMMON_HEADER}")
+                    endif()
+                endif()
+            else()
+                message(WARNING "Git not found. Cannot clone SuperCollider repository. Please install Git or ensure SC SDK is available via other methods.")
+            endif()
+        endif()
+    endif() 
 endif()
 
 if(NOT SuperCollider_FOUND OR SC_INCLUDE_DIRS_FINAL STREQUAL "")
     message(FATAL_ERROR "Could not determine SuperCollider include directories. "
                         "Please ensure SuperCollider SDK is installed and discoverable by find_package(SuperCollider), "
-                        "or set the SC_PATH environment variable correctly (pointing to the SC source/install root, e.g., /path/to/supercollider, which should contain include/plugin_interface and include/common), "
-                        "or configure the SC_PATH_CONFIG CMake cache variable (e.g. /usr/include/SuperCollider, which should contain plugin_interface and common subdirs, or /usr/include if headers are in /usr/include/SuperCollider/...).")
+                        "or set the SC_PATH environment variable correctly, "
+                        "or configure the SC_PATH_CONFIG CMake cache variable, "
+                        "or ensure Git is installed for automatic cloning if other methods fail.")
 endif()
 
 # --- Output Directory ---
@@ -113,17 +169,27 @@ foreach(SOURCE_FILE ${SC_UGEN_SOURCES})
     if(TARGET SharedCore)
         target_link_libraries(${CMAKE_TARGET_NAME_SCSYNTH} PRIVATE SharedCore)
     endif()
-    set_target_properties(${CMAKE_TARGET_NAME_SCSYNTH} PROPERTIES
-        OUTPUT_NAME "${UGEN_FILENAME}_scsynth" # e.g., RMSoverlap_scsynth
-        LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
-        RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
-    )
+
+    if(WIN32)
+        set_target_properties(${CMAKE_TARGET_NAME_SCSYNTH} PROPERTIES
+            PREFIX ""
+            SUFFIX ".scx"
+            OUTPUT_NAME "${UGEN_FILENAME}"
+            LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+        )
+    else()
+        set_target_properties(${CMAKE_TARGET_NAME_SCSYNTH} PROPERTIES
+            OUTPUT_NAME "${UGEN_FILENAME}_scsynth" # e.g., RMSoverlap_scsynth
+            LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+        )
+    endif()
 
     # --- supernova target (if option is ON) ---
     if(MEDUSA_BUILD_SUPERNOVA)
         add_library(${CMAKE_TARGET_NAME_SUPERNOVA} MODULE ${SOURCE_FILE})
         target_compile_definitions(${CMAKE_TARGET_NAME_SUPERNOVA} PRIVATE SUPERNOVA SCSYNTH)
-        # SCSYNTH is also defined for supernova builds as supernova is mostly a superset
         target_include_directories(${CMAKE_TARGET_NAME_SUPERNOVA} PRIVATE
             "${CMAKE_CURRENT_LIST_DIR}/../../../shared_core/include" # SharedCore
             ${SC_INCLUDE_DIRS_FINAL}
@@ -131,11 +197,22 @@ foreach(SOURCE_FILE ${SC_UGEN_SOURCES})
         if(TARGET SharedCore)
             target_link_libraries(${CMAKE_TARGET_NAME_SUPERNOVA} PRIVATE SharedCore)
         endif()
-        set_target_properties(${CMAKE_TARGET_NAME_SUPERNOVA} PROPERTIES
-            OUTPUT_NAME "${UGEN_FILENAME}_supernova" # e.g., RMSoverlap_supernova
-            LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
-            RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
-        )
+
+        if(WIN32)
+            set_target_properties(${CMAKE_TARGET_NAME_SUPERNOVA} PROPERTIES
+                PREFIX ""
+                SUFFIX ".scx"
+                OUTPUT_NAME "${UGEN_FILENAME}_supernova"
+                LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+                RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+            )
+        else()
+            set_target_properties(${CMAKE_TARGET_NAME_SUPERNOVA} PROPERTIES
+                OUTPUT_NAME "${UGEN_FILENAME}_supernova" # e.g., RMSoverlap_supernova
+                LIBRARY_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+                RUNTIME_OUTPUT_DIRECTORY "${SC_PLUGIN_OUTPUT_DIR}"
+            )
+        endif()
     endif()
 
     # --- Common post-build steps for copying .sc and .schelp files ---
