@@ -1,0 +1,7 @@
+/home/padovani/data/gdrive/meus_dev/audio_multi_sys/working_dir/medusa/wrappers/max/build/CMakeFiles/max_rmsoverlap_tilde.dir
+/home/padovani/data/gdrive/meus_dev/audio_multi_sys/working_dir/medusa/wrappers/max/build/CMakeFiles/edit_cache.dir
+/home/padovani/data/gdrive/meus_dev/audio_multi_sys/working_dir/medusa/wrappers/max/build/CMakeFiles/rebuild_cache.dir
+/home/padovani/data/gdrive/meus_dev/audio_multi_sys/working_dir/medusa/wrappers/max/build/CMakeFiles/list_install_components.dir
+/home/padovani/data/gdrive/meus_dev/audio_multi_sys/working_dir/medusa/wrappers/max/build/CMakeFiles/install.dir
+/home/padovani/data/gdrive/meus_dev/audio_multi_sys/working_dir/medusa/wrappers/max/build/CMakeFiles/install/local.dir
+/home/padovani/data/gdrive/meus_dev/audio_multi_sys/working_dir/medusa/wrappers/max/build/CMakeFiles/install/strip.dir

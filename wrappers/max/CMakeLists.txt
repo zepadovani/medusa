@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.10)
 
+if(NOT (WIN32 OR APPLE))
+    message(WARNING "! As you are building in ${CMAKE_SYSTEM_NAME}, the Max external will not be built. Only Windows and macOS are supported for Max externals at this time.")
+    return()
+endif()
+
 set(MAX_DIST_DIR "max-objects" CACHE STRING "Directory for Max external distribution")
 
 # Lógica de detecção do MAX_SDK_PATH
@@ -249,4 +254,3 @@ foreach(MAX_SOURCE_FILE ${MAX_SOURCE_FILES})
 endforeach()
 
 message(STATUS "Max wrapper build configuration complete. Check messages above for individual externals.")
-
