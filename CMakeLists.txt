@@ -158,6 +158,33 @@ function(copy_core_libs_to_wrapper_dist)
             COMMENT "Copying ${PROJECT_NAME_BASE}Core library to ${COPY_CORE_DIST_DIR} for ${COPY_CORE_TARGET_NAME}"
             VERBATIM
         )
+        
+        # For macOS Max externals, also copy inside the .mxo bundle and fix install_name
+        if(APPLE AND "${COPY_CORE_DIST_DIR}" MATCHES "medusa-max")
+            # External is at: medusa-max/external~.mxo/Contents/MacOS/external~
+            # Library is at: medusa-max/libmedusaCore.dylib
+            # Relative path from executable: ../../../libmedusaCore.dylib
+            add_custom_command(
+                TARGET ${COPY_CORE_TARGET_NAME} POST_BUILD
+                COMMAND install_name_tool -id "@loader_path/lib${PROJECT_NAME_BASE}Core.dylib"
+                "${COPY_CORE_DIST_DIR}/lib${PROJECT_NAME_BASE}Core.dylib"
+                COMMAND install_name_tool -change "@rpath/lib${PROJECT_NAME_BASE}Core.dylib" 
+                "@loader_path/../../../lib${PROJECT_NAME_BASE}Core.dylib"
+                "$<TARGET_BUNDLE_DIR:${COPY_CORE_TARGET_NAME}>/Contents/MacOS/$<TARGET_PROPERTY:${COPY_CORE_TARGET_NAME},OUTPUT_NAME>"
+                COMMAND codesign --force --deep -s - "$<TARGET_BUNDLE_DIR:${COPY_CORE_TARGET_NAME}>"
+                COMMENT "Fixing install_name for ${PROJECT_NAME_BASE}Core, updating bundle reference, and re-signing"
+                VERBATIM
+            )
+        elseif(APPLE)
+            # For other macOS wrappers (PD), just fix the install_name
+            add_custom_command(
+                TARGET ${COPY_CORE_TARGET_NAME} POST_BUILD
+                COMMAND install_name_tool -id "@loader_path/lib${PROJECT_NAME_BASE}Core.dylib"
+                "${COPY_CORE_DIST_DIR}/lib${PROJECT_NAME_BASE}Core.dylib"
+                COMMENT "Fixing install_name for ${PROJECT_NAME_BASE}Core in ${COPY_CORE_DIST_DIR}"
+                VERBATIM
+            )
+        endif()
     else()
         message(WARNING "${PROJECT_NAME_BASE}Core target not found. Cannot copy library for ${COPY_CORE_TARGET_NAME}.")
     endif()

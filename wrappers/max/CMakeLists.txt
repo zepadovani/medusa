@@ -81,6 +81,12 @@ endif()
 
 message(STATUS "Max SDK configured: ${MAX_SDK_PATH}")
 
+# Define SDK support paths
+set(C74_SUPPORT_DIR "${MAX_SDK_PATH}/c74support")
+set(MAX_SDK_INCLUDES "${C74_SUPPORT_DIR}/max-includes")
+set(MAX_SDK_MSP_INCLUDES "${C74_SUPPORT_DIR}/msp-includes")
+set(MAX_SDK_JIT_INCLUDES "${C74_SUPPORT_DIR}/jit-includes")
+
 # =============================================================================
 # Platform-Specific Configuration
 # =============================================================================
@@ -116,6 +122,33 @@ if(WIN32)
 elseif(APPLE)
     set(MAX_EXTERN_EXTENSION "mxo")
     
+    # Set deployment target and architectures
+    execute_process(
+        COMMAND uname -m
+        OUTPUT_VARIABLE NATIVE_ARCH
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    
+    # For Apple Silicon Macs, use arm64; for Intel Macs, use x86_64
+    if(NATIVE_ARCH STREQUAL "arm64")
+        set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Build for Apple Silicon" FORCE)
+        message(STATUS "Set CMake architecture for Apple Silicon: ${CMAKE_OSX_ARCHITECTURES}")
+    else()
+        set(CMAKE_OSX_ARCHITECTURES "x86_64" CACHE STRING "Build for Intel" FORCE)
+        message(STATUS "Set CMake architecture for Intel: ${CMAKE_OSX_ARCHITECTURES}")
+    endif()
+    
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.11" CACHE STRING "Minimum OS X deployment version" FORCE)
+endif()
+
+# Set output directory BEFORE including max-pretarget.cmake to prevent it from being overridden
+set(C74_LIBRARY_OUTPUT_DIRECTORY "${MAX_DIST_DIR}" CACHE PATH "Max external output directory" FORCE)
+
+# Include the Max SDK pre-target script (sets up linker flags automatically)
+set(MAX_SDK_BASE_SCRIPT_PATH "${MAX_SDK_PATH}/script")
+include(${MAX_SDK_BASE_SCRIPT_PATH}/max-pretarget.cmake)
+
+if(APPLE)
     # Find Max frameworks for macOS
     find_library(MAX_API_FRAMEWORK MaxAPI
         HINTS "${MAX_SDK_PATH}/c74support/max-includes"
@@ -126,10 +159,7 @@ elseif(APPLE)
     
     if(MAX_API_FRAMEWORK)
         message(STATUS "Found MaxAPI Framework: ${MAX_API_FRAMEWORK}")
-    else()
-        message(FATAL_ERROR "MaxAPI framework not found in ${MAX_SDK_PATH}/c74support/max-includes")
     endif()
-    
     if(MAX_AUDIO_FRAMEWORK)
         message(STATUS "Found MaxAudioAPI Framework: ${MAX_AUDIO_FRAMEWORK}")
     endif()
@@ -180,35 +210,61 @@ function(add_max_external SOURCE_FILE)
         endif()
         
     elseif(APPLE)
-        # Link against MaxAPI framework (required)
-        if(MAX_API_FRAMEWORK)
-            target_link_libraries(${TARGET_NAME} PRIVATE ${MAX_API_FRAMEWORK})
-        endif()
-        
-        # For MSP externals (~), link MaxAudioAPI framework
+        # Link MaxAudioAPI framework only (basic Max symbols resolved via linker flags from max-pretarget.cmake)
         if(MAX_AUDIO_FRAMEWORK)
             target_link_libraries(${TARGET_NAME} PRIVATE ${MAX_AUDIO_FRAMEWORK})
         endif()
         
-        # Link required system frameworks
-        target_link_libraries(${TARGET_NAME} PRIVATE
-            "-framework CoreFoundation"
+        # Link against required system frameworks
+        target_link_libraries(${TARGET_NAME} PRIVATE 
+            "-framework CoreFoundation" 
             "-framework CoreServices"
             "-framework CoreAudio"
             "-framework AudioUnit"
         )
         
-        # Bundle properties
+        # Set proper rpath for Max frameworks and libmedusaCore
         set_target_properties(${TARGET_NAME} PROPERTIES
-            FRAMEWORK TRUE
-            BUNDLE TRUE
-            BUNDLE_EXTENSION "${MAX_EXTERN_EXTENSION}"
-            MACOSX_BUNDLE_INFO_PLIST "${MAX_INFO_PLIST_TEMPLATE}"
-            MACOSX_BUNDLE_GUI_IDENTIFIER "com.cycling74.max.${EXTERNAL_NAME}"
-            MACOSX_BUNDLE_BUNDLE_NAME "${EXTERNAL_NAME}"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0"
-            MACOSX_BUNDLE_BUNDLE_VERSION "1.0"
+            BUILD_WITH_INSTALL_RPATH TRUE
+            INSTALL_RPATH "@loader_path/../../../..;@loader_path/../../../../Frameworks"
         )
+        
+        # Bundle propertiesist for macOS bundles
+        if(EXISTS ${MAX_INFO_PLIST_TEMPLATE})
+            # Process the Info.plist template
+            set(AUTHOR_DOMAIN "com.cycling74")
+            set(BUNDLE_IDENTIFIER "max.${EXTERNAL_NAME}")
+            set(PACKAGE_VERSION "1.0")
+            set(COPYRIGHT_STRING "Max External")
+            set(EXCLUDE_FROM_COLLECTIVES "")
+            
+            configure_file(
+                "${MAX_INFO_PLIST_TEMPLATE}"
+                "${CMAKE_CURRENT_BINARY_DIR}/Info.plist.${EXTERNAL_NAME}"
+                @ONLY
+            )
+            
+            # Bundle properties
+            set_target_properties(${TARGET_NAME} PROPERTIES
+                FRAMEWORK TRUE
+                BUNDLE TRUE
+                BUNDLE_EXTENSION "${MAX_EXTERN_EXTENSION}"
+                MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/Info.plist.${EXTERNAL_NAME}"
+                MACOSX_BUNDLE_GUI_IDENTIFIER "com.cycling74.max.${EXTERNAL_NAME}"
+                MACOSX_BUNDLE_BUNDLE_NAME "${EXTERNAL_NAME}"
+                MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0"
+                MACOSX_BUNDLE_BUNDLE_VERSION "1.0"
+            )
+            
+            # Add post-build code signing for Apple Silicon compatibility
+            add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
+                COMMAND codesign --force --deep -s - "$<TARGET_BUNDLE_DIR:${TARGET_NAME}>"
+                COMMENT "Code signing ${EXTERNAL_NAME} for macOS security policy compliance"
+                VERBATIM
+            )
+        else()
+            message(FATAL_ERROR "Info.plist template not found at ${MAX_INFO_PLIST_TEMPLATE}")
+        endif()
     endif()
     
     # Output configuration
