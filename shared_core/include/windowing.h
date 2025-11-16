@@ -5,6 +5,7 @@
 #include <string>
 #include <cmath> // For M_PI, std::pow, std::sin, std::cos, std::abs
 #include "audio_utils.h" // For M_PI definition if not in cmath
+#include "shared_core/shared_core_export.h"
 
 namespace Windowing {
 
@@ -36,7 +37,7 @@ enum class Alignment {
  * @param zeroPaddingSamples The number of samples to zero-pad within the window.
  * @param alignment The alignment of the non-zero part of the window when zero-padding is applied.
  */
-void generateWindow(
+SHARED_CORE_EXPORT void generateWindow(
     std::vector<float>& windowBuffer,
     int windowSize,
     Type type,
@@ -45,12 +46,12 @@ void generateWindow(
 );
 
 // Helper functions for string to enum conversion
-Type stringToWindowType(const std::string& strType);
-Alignment stringToWindowAlignment(const std::string& strAlign);
+SHARED_CORE_EXPORT Type stringToWindowType(const std::string& strType);
+SHARED_CORE_EXPORT Alignment stringToWindowAlignment(const std::string& strAlign);
 
 // Helper functions for enum to string conversion (for dumping parameters)
-std::string toString(Type type);
-std::string toString(Alignment alignment);
+SHARED_CORE_EXPORT std::string toString(Type type);
+SHARED_CORE_EXPORT std::string toString(Alignment alignment);
 
 // Basic logging/post mimic - can be expanded or made more sophisticated
 #ifdef DEBUG_WINDOWING

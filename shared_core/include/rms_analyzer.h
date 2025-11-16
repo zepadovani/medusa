@@ -9,11 +9,12 @@
 
 #include "audio_utils.h" // Include the new audio utilities
 #include "windowing.h"   // Include the new windowing utilities
+#include "shared_core/shared_core_export.h"
 
 // Forward declaration for testing purposes if needed
 // class RMSAnalyzerTester;
 
-class RMSAnalyzer {
+class SHARED_CORE_EXPORT RMSAnalyzer {
 public:
     // Enums for WindowType and WindowAlignment are now in Windowing.h
     // Keep NormalizationType here as it's specific to RMS calculation context

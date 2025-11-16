@@ -5,6 +5,7 @@
 
 #include <string>
 #include <algorithm> // For std::max
+#include "shared_core/shared_core_export.h"
 
 namespace AudioUtils {
 
@@ -14,7 +15,7 @@ namespace AudioUtils {
  * @param minVal The minimum value to return.
  * @return The next power of two, or minVal if the calculated power is less than minVal.
  */
-int nextPowerOfTwo(int n, int minVal = 1);
+SHARED_CORE_EXPORT int nextPowerOfTwo(int n, int minVal = 1);
 
 // Define M_PI if not already defined (common for <cmath>)
 #ifndef M_PI
