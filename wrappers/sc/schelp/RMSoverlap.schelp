@@ -1,0 +1,38 @@
+class:: RMSoverlap
+summary:: Calculates Root Mean Square of an audio signal over a sliding window with overlap.
+related:: Classes/Amplitude, Classes/Loudness
+categories:: UGens>Analysis>Amplitude
+
+description::
+RMSoverlap processes an input audio signal, calculating the Root Mean Square (RMS) amplitude.
+It uses a sliding window approach, allowing for overlapping windows to provide a smoother RMS envelope.
+The window size and hop size (determining the overlap) can be specified.
+
+instancemethods::
+
+method::ar, kr
+Calculates the RMS of the input signal.
+argument::in
+The input audio signal.
+argument::winSize
+The size of the analysis window in samples. Defaults to 512.
+argument::hopSize
+The hop size in samples (i.e., the amount the window slides forward for each calculation).
+Determines the overlap between successive windows. Defaults to 256 (resulting in 50% overlap if winSize is 512).
+Overlap = (winSize - hopSize) / winSize.
+argument::mul
+Output amplitude multiplier.
+argument::add
+Output amplitude offset.
+
+returns:: A UGen representing the calculated RMS signal.
+
+examples::
+
+code::
+// Basic usage: RMS of a modulated white noise signal
+{
+	var input = WhiteNoise.ar()*SinOsc.ar(0.2);
+	RMSoverlap.ar(input, 1024, 512)
+}.scope();
+::
