@@ -103,6 +103,7 @@ private:
     // State variables for processing
     int samplesSinceLastOutput_; // To manage outputting at hop rate if needed
     int layerCountForInitialNorm_; // Counter for initial normalization adjustment like in C code
+    int synthesisPhase_; // Current phase in the window for synthesis (0 to windowSize_-1)
 
     // Helper for string conversion to enum
     static NormalizationType parseNormalizationType(const std::string& normStr); // Keep this one

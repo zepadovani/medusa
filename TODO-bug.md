@@ -1,0 +1,1 @@
+rmsoverlap~ is not working corrrectly, generate subtle artifacts coinciding with the hop positions. As this is not the main focus of Medusa, this is marked as a TODO-bug for future fixing.

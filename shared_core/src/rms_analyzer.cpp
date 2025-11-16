@@ -33,7 +33,8 @@ RMSAnalyzer::RMSAnalyzer(
       circularBufferWriteIndex_(0),
       samplesSinceLastOutput_(0), // Initialize to 0
       layerCountForInitialNorm_(0),
-      framesProducedInLastCall_(0) // Initialize to 0
+      framesProducedInLastCall_(0), // Initialize to 0
+      synthesisPhase_(0) // Initialize synthesis phase
 {
     // Initial validation and setup
     setBlockSize(initialBlockSize); // Ensure internalBlockSize_ is at least a minimum (e.g., 1)
@@ -66,6 +67,7 @@ void RMSAnalyzer::reinitialize() {
     samplesSinceLastOutput_ = 0; // Reset here as well
     layerCountForInitialNorm_ = 0;
     framesProducedInLastCall_ = 0; // Reset here as well
+    synthesisPhase_ = 0; // Reset synthesis phase
     if (!layerRMSValues_.empty()) {
         std::fill(layerRMSValues_.begin(), layerRMSValues_.end(), 0.0f);
     }
@@ -204,8 +206,6 @@ bool RMSAnalyzer::process(const float* input, float* output, int inputBlockSize)
 
     framesProducedInLastCall_ = 0; // Initialize for this call
 
-    int synthesisFrameStartInCircular = circularBufferWriteIndex_;
-
     // 1. Add input to circular buffer
     for (int i = 0; i < inputBlockSize; ++i) {
         circularBuffer_[(circularBufferWriteIndex_ + i) % circularBuffer_.size()] = input[i];
@@ -214,6 +214,7 @@ bool RMSAnalyzer::process(const float* input, float* output, int inputBlockSize)
 
     // 2. Update RMS values based on hops completed
     samplesSinceLastOutput_ += inputBlockSize;
+    
     while (samplesSinceLastOutput_ >= hopSize_) {
         if (layerCountForInitialNorm_ < numOverlaps_) {
             layerCountForInitialNorm_++;
@@ -226,12 +227,11 @@ bool RMSAnalyzer::process(const float* input, float* output, int inputBlockSize)
             }
 
             // Calculate RMS for the newest layer (layerRMSValues_[numOverlaps_ - 1])
-            // This window ends at the point in the circular buffer corresponding to the end of the hop that just completed.
-            // This point is `circularBufferWriteIndex_` (which is now updated for the current block)
-            // minus `samplesSinceLastOutput_` (remaining samples in current block after this hop)
-            // effectively `hopSize_` samples before `circularBufferWriteIndex_` was updated by the current `samplesSinceLastOutput_` reduction.
-            int windowEndPointInCirc = (circularBufferWriteIndex_ - (samplesSinceLastOutput_ - hopSize_) + circularBuffer_.size()) % circularBuffer_.size();
-            int readStart = (windowEndPointInCirc - windowSize_ + circularBuffer_.size()) % circularBuffer_.size();
+            // CRITICAL: We analyze a window that ENDED one hop ago (in the past)
+            // This ensures the window is completely filled before we use its RMS
+            // The window ends at: current write position - hopSize
+            int windowEndPointInCirc = (circularBufferWriteIndex_ - hopSize_ + circularBuffer_.size()) % circularBuffer_.size();
+            int readStart = (windowEndPointInCirc - windowSize_ + 1 + circularBuffer_.size()) % circularBuffer_.size();
             
             double sumOfSquares = 0.0;
             for (int s = 0; s < windowSize_; ++s) {
@@ -241,34 +241,44 @@ bool RMSAnalyzer::process(const float* input, float* output, int inputBlockSize)
                 }
             }
             layerRMSValues_[numOverlaps_ - 1] = (windowSize_ > 0) ? static_cast<float>(std::sqrt(sumOfSquares / windowSize_)) : 0.0f;
-            RMS_POST("RMSAnalyzer: Newest RMS (layer %d) calculated: %f at effective writeIdx %d", numOverlaps_ -1, layerRMSValues_[numOverlaps_ - 1], windowEndPointInCirc);
+            RMS_POST("RMSAnalyzer: Newest RMS (layer %d) calculated: %f at windowEnd %d", numOverlaps_ -1, layerRMSValues_[numOverlaps_ - 1], windowEndPointInCirc);
         }
         samplesSinceLastOutput_ -= hopSize_;
     }
 
     // 3. Synthesize output block using current layerRMSValues_
-    std::fill(sumBuffer_.begin(), sumBuffer_.end(), 0.0f); // sumBuffer_ is size internalBlockSize_
+    std::fill(sumBuffer_.begin(), sumBuffer_.end(), 0.0f);
 
-    for (int o = 0; o < numOverlaps_; ++o) {
-        // `windowSize_ - (o * hopSize_)` determines the relative shift for the o-th overlap window.
-        // `synthesisFrameStartInCircular` is the starting phase of the current output block.
-        // Add `windowSize_` before modulo to ensure positive argument.
-        int windowSegmentStartIndex = (windowSize_ - (o * hopSize_) + synthesisFrameStartInCircular + windowSize_) % windowSize_;
-
-        for (int i = 0; i < internalBlockSize_; ++i) { // Iterate through samples in the output block
-            int windowSampleIndex = (windowSegmentStartIndex + i) % windowSize_;
-            if (windowSampleIndex < window_.size() && o < layerRMSValues_.size()){ // Bounds checks
-                sumBuffer_[i] += window_[windowSampleIndex] * layerRMSValues_[o];
+    // CRITICAL FIX: Synthesis must be phase-aligned with hop boundaries
+    // Each hop occurs every hopSize_ samples, and RMS layers are aligned to these boundaries
+    // We need to ensure the window phase for each layer corresponds to where that hop occurred
+    
+    for (int i = 0; i < internalBlockSize_; ++i) {
+        // Calculate the absolute sample position (modulo windowSize_)
+        int absolutePhase = (synthesisPhase_ + i) % windowSize_;
+        
+        for (int o = 0; o < numOverlaps_; ++o) {
+            // Each overlap layer corresponds to a hop that occurred o*hopSize_ samples ago
+            // The window for that layer should be phase-aligned to that hop position
+            // Since hops are spaced by hopSize_, the phase offset for layer o is o*hopSize_
+            int layerPhaseOffset = (o * hopSize_) % windowSize_;
+            int layerWindowPhase = (absolutePhase + windowSize_ - layerPhaseOffset) % windowSize_;
+            
+            if (layerWindowPhase < window_.size() && o < layerRMSValues_.size()) {
+                sumBuffer_[i] += window_[layerWindowPhase] * layerRMSValues_[o];
             }
         }
     }
+    
+    // Advance synthesis phase for next block
+    synthesisPhase_ = (synthesisPhase_ + internalBlockSize_) % windowSize_;
 
     // 4. Apply normalization
     for (int i = 0; i < internalBlockSize_; ++i) {
         float normFactorToApply = 1.0f;
         if (normalizationType_ == NormalizationType::WINDOW_OVERLAP_VALS) {
             if (windowSize_ > 0 && !normalizationBuffer_.empty()) {
-                 int normBufferIdx = (synthesisFrameStartInCircular + i + windowSize_) % windowSize_;
+                 int normBufferIdx = (synthesisPhase_ + i + windowSize_) % windowSize_;
                  normFactorToApply = normalizationBuffer_[normBufferIdx];
             } else {
                 normFactorToApply = 1.0f;
