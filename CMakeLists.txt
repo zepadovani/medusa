@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.15)
 # - Distribution directories (e.g., build/dist/yourprojectname-pd)
 # - CMake targets and namespaces
 set(PROJECT_NAME_BASE "medusa" CACHE STRING "Base name for the project")
-string(TOLOWER ${PROJECT_NAME_BASE} PROJECT_NAME_LOWER)
+string(TOLOWER ${PROJECT_NAME_BASE} PROJECT_NAME_BASE_LOWER)
 
 project(${PROJECT_NAME_BASE} LANGUAGES CXX C)
 
@@ -15,7 +15,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # --- Build Options for Wrappers ---
 option(BUILD_PD_WRAPPER "Build the Pure Data wrapper" ON)
-option(BUILD_MAX_WRAPPER "Build the Max/MSP wrapper" OFF)
+option(BUILD_MAX_WRAPPER "Build the Max/MSP wrapper" ON)
 option(BUILD_SC_WRAPPER "Build the SuperCollider wrapper" OFF)
 option(BUILD_PYTHON_WRAPPER "Build the Python wrapper" OFF)
 
@@ -51,10 +51,10 @@ set(PROJECT_BIN_DIR ${PROJECT_DIST_DIR}/bin)
 set(PROJECT_TESTS_DIR ${PROJECT_DIST_DIR}/tests)
 
 # Wrapper-specific distribution directories (using project name)
-set(PD_DIST_DIR ${PROJECT_DIST_DIR}/${PROJECT_NAME_LOWER}-pd)
-set(MAX_DIST_DIR ${PROJECT_DIST_DIR}/${PROJECT_NAME_LOWER}-max)
-set(SC_DIST_DIR ${PROJECT_DIST_DIR}/${PROJECT_NAME_LOWER}-sc)
-set(PYTHON_DIST_DIR ${PROJECT_DIST_DIR}/${PROJECT_NAME_LOWER}-python)
+set(PD_DIST_DIR ${PROJECT_DIST_DIR}/${PROJECT_NAME_BASE_LOWER}-pd)
+set(MAX_DIST_DIR ${PROJECT_DIST_DIR}/${PROJECT_NAME_BASE_LOWER}-max)
+set(SC_DIST_DIR ${PROJECT_DIST_DIR}/${PROJECT_NAME_BASE_LOWER}-sc)
+set(PYTHON_DIST_DIR ${PROJECT_DIST_DIR}/${PROJECT_NAME_BASE_LOWER}-python)
 
 # Create the directories
 file(MAKE_DIRECTORY ${PROJECT_DIST_DIR})
@@ -162,14 +162,14 @@ function(copy_core_libs_to_wrapper_dist)
         # For macOS Max externals, also copy inside the .mxo bundle and fix install_name
         if(APPLE AND "${COPY_CORE_DIST_DIR}" MATCHES "medusa-max")
             # External is at: medusa-max/external~.mxo/Contents/MacOS/external~
-            # Library is at: medusa-max/libmedusaCore.dylib
-            # Relative path from executable: ../../../libmedusaCore.dylib
+            # Library is at: medusa-max/libmedusa_core.dylib
+            # Relative path from executable: ../../../libmedusa_core.dylib
             add_custom_command(
                 TARGET ${COPY_CORE_TARGET_NAME} POST_BUILD
-                COMMAND install_name_tool -id "@loader_path/lib${PROJECT_NAME_BASE}Core.dylib"
-                "${COPY_CORE_DIST_DIR}/lib${PROJECT_NAME_BASE}Core.dylib"
-                COMMAND install_name_tool -change "@rpath/lib${PROJECT_NAME_BASE}Core.dylib" 
-                "@loader_path/../../../lib${PROJECT_NAME_BASE}Core.dylib"
+                COMMAND install_name_tool -id "@loader_path/lib${PROJECT_NAME_BASE_LOWER}_core.dylib"
+                "${COPY_CORE_DIST_DIR}/lib${PROJECT_NAME_BASE_LOWER}_core.dylib"
+                COMMAND install_name_tool -change "@rpath/lib${PROJECT_NAME_BASE_LOWER}_core.dylib" 
+                "@loader_path/../../../lib${PROJECT_NAME_BASE_LOWER}_core.dylib"
                 "$<TARGET_BUNDLE_DIR:${COPY_CORE_TARGET_NAME}>/Contents/MacOS/$<TARGET_PROPERTY:${COPY_CORE_TARGET_NAME},OUTPUT_NAME>"
                 COMMAND codesign --force --deep -s - "$<TARGET_BUNDLE_DIR:${COPY_CORE_TARGET_NAME}>"
                 COMMENT "Fixing install_name for ${PROJECT_NAME_BASE}Core, updating bundle reference, and re-signing"
@@ -179,8 +179,8 @@ function(copy_core_libs_to_wrapper_dist)
             # For other macOS wrappers (PD), just fix the install_name
             add_custom_command(
                 TARGET ${COPY_CORE_TARGET_NAME} POST_BUILD
-                COMMAND install_name_tool -id "@loader_path/lib${PROJECT_NAME_BASE}Core.dylib"
-                "${COPY_CORE_DIST_DIR}/lib${PROJECT_NAME_BASE}Core.dylib"
+                COMMAND install_name_tool -id "@loader_path/lib${PROJECT_NAME_BASE_LOWER}_core.dylib"
+                "${COPY_CORE_DIST_DIR}/lib${PROJECT_NAME_BASE_LOWER}_core.dylib"
                 COMMENT "Fixing install_name for ${PROJECT_NAME_BASE}Core in ${COPY_CORE_DIST_DIR}"
                 VERBATIM
             )

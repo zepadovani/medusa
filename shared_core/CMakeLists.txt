@@ -89,7 +89,7 @@ set_target_properties(${PROJECT_NAME_BASE}Core PROPERTIES
     MACOSX_RPATH TRUE
     BUILD_WITH_INSTALL_RPATH TRUE
     INSTALL_NAME_DIR "@loader_path"
-    OUTPUT_NAME "${PROJECT_NAME_BASE}Core"
+    OUTPUT_NAME "${PROJECT_NAME_BASE_LOWER}_core"
 )
 
 # --- Include Directories ---
