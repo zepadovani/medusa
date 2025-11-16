@@ -15,7 +15,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # --- Build Options for Wrappers ---
 option(BUILD_PD_WRAPPER "Build the Pure Data wrapper" ON)
-option(BUILD_MAX_WRAPPER "Build the Max/MSP wrapper" ON)
+option(BUILD_MAX_WRAPPER "Build the Max/MSP wrapper" OFF)
 option(BUILD_SC_WRAPPER "Build the SuperCollider wrapper" OFF)
 option(BUILD_PYTHON_WRAPPER "Build the Python wrapper" OFF)
 
